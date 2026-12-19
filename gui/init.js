@@ -4,6 +4,7 @@
 
 const plugin = require("@opencode/plugin")
 const panel = require("./panel")
+const settingsPage = require("./settings-page")
 const { makeRpc, sessionRpc } = require("./rpc")
 const { lookupSession, unwrapEventPayload } = require("./state")
 
@@ -15,6 +16,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Dialog = ctx.GetService("Dialog")
   const Toast = ctx.GetService("Toast")
   const System = ctx.GetService("System")
+  const Workspace = ctx.GetService("Workspace")
   const Images = ctx.GetService("Images")
 
   const env = {
@@ -26,6 +28,7 @@ module.exports = plugin.defineWindow((ctx) => {
     Dialog,
     Toast,
     System,
+    Workspace,
     Images,
     changed: ctx.CreateSignal(),
     disposed: false,
@@ -49,8 +52,11 @@ module.exports = plugin.defineWindow((ctx) => {
     return sessionRpc(env.rpc, sessionID, directory ? { directory } : undefined)
   }
 
+  env.settings = settingsPage.create(env)
+
   ctx.Disposing.Connect(() => {
     env.disposed = true
+    env.settings.dispose()
     panel.disposeAll(env)
   })
 
@@ -72,6 +78,42 @@ module.exports = plugin.defineWindow((ctx) => {
     },
     onClose(props) {
       panel.onClose(env, props)
+    },
+  })
+
+  ctx.AddSettingsPage({
+    id: "computer-use",
+    title: "Computer Use",
+    description: "Permissions, app policies, safety options, and activity for computer use.",
+    icon: "monitor",
+    entries: [
+      {
+        id: "setup",
+        title: "Setup & permissions",
+        description: "Enable computer use, check the helper, and grant macOS permissions",
+        keywords: "helper accessibility screen recording build enabled permissions",
+      },
+      {
+        id: "app-permissions",
+        title: "App permissions",
+        description: "Choose whether each app asks, is allowed, or is denied",
+        keywords: "apps allow deny ask restricted policy",
+      },
+      {
+        id: "control-safety",
+        title: "Control & safety",
+        description: "Foreground fallback, confirmation prompts, and the agent cursor overlay",
+        keywords: "foreground confirm risky every action overlay cursor",
+      },
+      {
+        id: "activity",
+        title: "Activity",
+        description: "Audit log path, size, redaction, and refresh",
+        keywords: "audit log size redaction refresh",
+      },
+    ],
+    render(view) {
+      return env.settings.render(view)
     },
   })
 
@@ -135,6 +177,7 @@ module.exports = plugin.defineWindow((ctx) => {
   Server.OnEvent("rpc.computer-use.changed").Connect((event) => {
     const data = unwrapEventPayload(event && event.data)
     if (!data || typeof data !== "object") return
+    env.settings.onChanged(data)
     const sessionID = data.sessionID
     const state = data.state
     if (typeof sessionID !== "string" || !state || typeof state !== "object") return

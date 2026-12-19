@@ -1,5 +1,7 @@
 // Pure derived state helpers for the Computer Use GUI pane and settings page.
 
+const { labels } = require("./copy")
+
 const SENSITIVE_HINT = /(password|passcode|secret|api[ _-]?key|access token|credit card|cvv|cvc|ssn|social security)/i
 const APPROVAL_DECISIONS = new Set(["allow-session", "allow-always", "allow-once", "deny"])
 const FAST_PHASES = new Set(["observing", "acting", "waiting-approval", "handoff"])
@@ -125,25 +127,26 @@ function pendingButtons(pending) {
   if (!pending || typeof pending !== "object") return []
   switch (pending.kind) {
     case "app-access": {
+      /** @type {Array<{id: string, label: string, variant: string}>} */
       const buttons = [
-        { id: "allow-session", label: "Allow this session", variant: "primary" },
+        { id: "allow-session", label: labels.allowSession, variant: "primary" },
       ]
       if (pending.canAlwaysAllow === true) {
-        buttons.push({ id: "allow-always", label: "Always allow", variant: "neutral" })
+        buttons.push({ id: "allow-always", label: labels.allowAlways, variant: "neutral" })
       }
-      buttons.push({ id: "deny", label: "Deny", variant: "danger" })
+      buttons.push({ id: "deny", label: labels.deny, variant: "danger" })
       return buttons
     }
     case "action":
     case "foreground":
       return [
-        { id: "allow-once", label: "Allow once", variant: "primary" },
-        { id: "deny", label: "Deny", variant: "danger" },
+        { id: "allow-once", label: labels.allowOnce, variant: "primary" },
+        { id: "deny", label: labels.deny, variant: "danger" },
       ]
     case "handoff":
       return [
-        { id: "done", label: "Done — resume", variant: "primary" },
-        { id: "cancelled", label: "Cancel", variant: "neutral" },
+        { id: "done", label: labels.doneResume, variant: "primary" },
+        { id: "cancelled", label: labels.cancel, variant: "neutral" },
       ]
     default:
       return []

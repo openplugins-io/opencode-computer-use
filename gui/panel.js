@@ -2,6 +2,7 @@
 // activity feed, and session controls.
 
 const ui = require("@opencode/ui")
+const { bringToFront, labels } = require("./copy")
 const { sessionRpc } = require("./rpc")
 const {
   approvalDecision,
@@ -672,7 +673,7 @@ function openSettings(env) {
   try {
     env.Layout.OpenSettings("computer-use")
   } catch {
-    // Settings page is added in Task 10; harmless before then.
+    // The host may not expose settings pages.
   }
 }
 
@@ -756,7 +757,7 @@ function buildOnboarding(env, entry, state) {
     buttons.push(
       ui.button({
         key: "comp-onboard-open-settings",
-        text: "Open settings",
+        text: labels.openSettingsPage,
         variant: "neutral",
         size: "small",
         onPress: () => openSettings(env),
@@ -771,7 +772,7 @@ function buildOnboarding(env, entry, state) {
     buttons.push(
       ui.button({
         key: "comp-onboard-request",
-        text: "Request Access",
+        text: labels.requestAccess,
         variant: "primary",
         size: "small",
         disabled: entry.rpcPending,
@@ -779,7 +780,7 @@ function buildOnboarding(env, entry, state) {
       }),
       ui.button({
         key: "comp-onboard-open-settings",
-        text: "Open System Settings",
+        text: labels.openSystemSettings,
         variant: "neutral",
         size: "small",
         disabled: entry.rpcPending,
@@ -787,7 +788,7 @@ function buildOnboarding(env, entry, state) {
       }),
       ui.button({
         key: "comp-onboard-recheck",
-        text: "Recheck",
+        text: labels.recheck,
         variant: "ghost-muted",
         size: "small",
         disabled: entry.rpcPending,
@@ -1076,7 +1077,7 @@ function buildPendingCard(env, entry, pending) {
     )
   } else if (isHandoff) {
     const appName = (pending.app && pending.app.name) || "the app"
-    copy.push(`Handle the request in ${appName}, then choose Done — resume.`)
+    copy.push(`Handle the request in ${appName}, then choose ${labels.doneResume}.`)
   }
 
   const children = [
@@ -1239,7 +1240,7 @@ function buildControls(env, entry, state) {
       buttons.push(
         ui.button({
           key: "comp-focus-target",
-          text: `Bring ${appName} to front`,
+          text: bringToFront(appName),
           variant: "primary",
           size: "small",
           disabled: entry.rpcPending,
@@ -1247,7 +1248,7 @@ function buildControls(env, entry, state) {
         }),
         ui.button({
           key: "comp-release-control",
-          text: "Return control to agent",
+          text: labels.returnControl,
           variant: "neutral",
           size: "small",
           disabled: entry.rpcPending,
@@ -1258,7 +1259,7 @@ function buildControls(env, entry, state) {
       buttons.push(
         ui.button({
           key: "comp-pause-resume",
-          text: state.paused ? "Resume" : "Pause",
+          text: state.paused ? labels.resume : labels.pause,
           variant: "neutral",
           size: "small",
           disabled: entry.rpcPending,
@@ -1266,7 +1267,7 @@ function buildControls(env, entry, state) {
         }),
         ui.button({
           key: "comp-take-over",
-          text: "Take over",
+          text: labels.takeOver,
           variant: "neutral",
           size: "small",
           disabled: entry.rpcPending,
@@ -1278,7 +1279,7 @@ function buildControls(env, entry, state) {
   buttons.push(
     ui.button({
       key: "comp-open-settings",
-      text: "Settings",
+      text: labels.openSettings,
       icon: "sliders",
       variant: "ghost-muted",
       size: "small",
