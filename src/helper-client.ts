@@ -249,15 +249,31 @@ export class HelperClient implements HelperPort {
     this.attach(socket)
     try {
       const token = await this.readToken()
-      const hello = await this.sendRequest<HelperPing>(
+      const helloResult = await this.sendRequest<Partial<HelperPing> & { ok?: boolean }>(
         "hello",
         { token, client: "opencode-computer-use", version: "0.1.0" },
         Math.max(this.requestTimeoutMs, 5_000),
       )
+      // The real helper's hello returns {ok:true}; fetch ping details in that case so build
+      // mismatch detection works against both the real helper and test servers.
+      const hello: HelperPing & { ok?: boolean } =
+        typeof helloResult?.build === "string"
+          ? (helloResult as HelperPing & { ok?: boolean })
+          : {
+              ...(await this.sendRequest<HelperPing>(
+                "ping",
+                {},
+                Math.max(this.requestTimeoutMs, 5_000),
+              )),
+              ok: helloResult?.ok,
+            }
       if (this.buildId && hello?.build && hello.build !== this.buildId) {
         if (allowShutdownOnMismatch) {
           try {
             await this.sendRequest("shutdown", {}, 2_000)
+            // Wait for the old helper to drop the connection and remove its socket before
+            // relaunching, otherwise the relaunch can reconnect to the old process first.
+            await this.waitForSocketClose(socket, 1_500)
           } catch {
             // Continue with relaunch even if the old helper did not acknowledge.
           }
@@ -273,6 +289,25 @@ export class HelperClient implements HelperPort {
       if (this.socket === socket) this.detach(socket, false)
       throw asHelperError(error)
     }
+  }
+
+  private waitForSocketClose(socket: Socket, timeoutMs: number): Promise<void> {
+    if (socket.destroyed) return Promise.resolve()
+    return new Promise<void>((resolve) => {
+      let settled = false
+      const finish = () => {
+        if (settled) return
+        settled = true
+        clearTimeout(timer)
+        socket.removeListener("close", finish)
+        socket.removeListener("error", finish)
+        resolve()
+      }
+      const timer = setTimeout(finish, timeoutMs)
+      timer.unref?.()
+      socket.once("close", finish)
+      socket.once("error", finish)
+    })
   }
 
   private async launch(): Promise<void> {

@@ -16,6 +16,8 @@ public struct AXNodeSnapshot: Equatable, Sendable {
     public var actions: [String]
     public var frame: Rect2D?
     public var children: [AXNodeSnapshot]
+    /// Opaque index assigned by the AX reader so emitted refs can be mapped back to AXUIElement handles.
+    public var sourceId: Int?
 
     public init(
         role: String,
@@ -32,7 +34,8 @@ public struct AXNodeSnapshot: Equatable, Sendable {
         selected: Bool = false,
         actions: [String] = [],
         frame: Rect2D? = nil,
-        children: [AXNodeSnapshot] = []
+        children: [AXNodeSnapshot] = [],
+        sourceId: Int? = nil
     ) {
         self.role = role
         self.subrole = subrole
@@ -49,6 +52,7 @@ public struct AXNodeSnapshot: Equatable, Sendable {
         self.actions = actions
         self.frame = frame
         self.children = children
+        self.sourceId = sourceId
     }
 }
 
@@ -80,6 +84,8 @@ public struct ReducedElement: Equatable, Sendable {
     public let secure: Bool
     public let depth: Int
     public let frame: Rect2D?
+    /// Opaque index propagated from AXNodeSnapshot.sourceId for mapping refs back to AXUIElement handles.
+    public let sourceId: Int?
 
     public init(
         ref: String,
@@ -95,7 +101,8 @@ public struct ReducedElement: Equatable, Sendable {
         offscreen: Bool,
         secure: Bool,
         depth: Int,
-        frame: Rect2D?
+        frame: Rect2D?,
+        sourceId: Int? = nil
     ) {
         self.ref = ref
         self.role = role
@@ -111,6 +118,7 @@ public struct ReducedElement: Equatable, Sendable {
         self.secure = secure
         self.depth = depth
         self.frame = frame
+        self.sourceId = sourceId
     }
 }
 
@@ -230,7 +238,8 @@ private enum AXTreeReducer {
             offscreen: offscreen,
             secure: secure,
             depth: depth,
-            frame: node.frame
+            frame: node.frame,
+            sourceId: node.sourceId
         )
         let rawRole = secure ? "AXSecureTextField" : node.role
         candidates.append(Candidate(element: element, line: line(for: element, rawRole: rawRole)))

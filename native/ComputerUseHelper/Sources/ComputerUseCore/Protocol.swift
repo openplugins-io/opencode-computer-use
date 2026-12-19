@@ -298,3 +298,187 @@ public struct RPCError: Error, Codable, Equatable, Sendable {
         self.details = details
     }
 }
+
+public struct HelperTargetInfo: Codable, Equatable, Sendable {
+    public var bundleId: String
+    public var appName: String
+    public var pid: Int32
+    public var processStartIdentity: String
+    public var windowId: UInt32
+    public var title: String
+    public var logicalWidth: Double
+    public var logicalHeight: Double
+    public var originX: Double
+    public var originY: Double
+    public var scale: Double
+
+    public init(
+        bundleId: String,
+        appName: String,
+        pid: Int32,
+        processStartIdentity: String,
+        windowId: UInt32,
+        title: String,
+        logicalWidth: Double,
+        logicalHeight: Double,
+        originX: Double,
+        originY: Double,
+        scale: Double
+    ) {
+        self.bundleId = bundleId
+        self.appName = appName
+        self.pid = pid
+        self.processStartIdentity = processStartIdentity
+        self.windowId = windowId
+        self.title = title
+        self.logicalWidth = logicalWidth
+        self.logicalHeight = logicalHeight
+        self.originX = originX
+        self.originY = originY
+        self.scale = scale
+    }
+}
+
+public struct ObservationElement: Codable, Equatable, Sendable {
+    public var ref: String
+    public var role: String
+    public var subrole: String?
+    public var label: String?
+    public var value: String?
+    public var identifier: String?
+    public var secure: Bool
+    public var enabled: Bool
+    public var focused: Bool
+    public var selected: Bool
+    public var offscreen: Bool
+    public var actions: [String]
+    public var frame: Rect2D?
+    public var depth: Int
+
+    public init(
+        ref: String,
+        role: String,
+        subrole: String? = nil,
+        label: String? = nil,
+        value: String? = nil,
+        identifier: String? = nil,
+        secure: Bool = false,
+        enabled: Bool = true,
+        focused: Bool = false,
+        selected: Bool = false,
+        offscreen: Bool = false,
+        actions: [String] = [],
+        frame: Rect2D? = nil,
+        depth: Int = 0
+    ) {
+        self.ref = ref
+        self.role = role
+        self.subrole = subrole
+        self.label = label
+        self.value = value
+        self.identifier = identifier
+        self.secure = secure
+        self.enabled = enabled
+        self.focused = focused
+        self.selected = selected
+        self.offscreen = offscreen
+        self.actions = actions
+        self.frame = frame
+        self.depth = depth
+    }
+
+    public init(_ element: ReducedElement) {
+        self.ref = element.ref
+        self.role = element.role
+        self.subrole = element.subrole
+        self.label = element.label
+        self.value = element.value
+        self.identifier = element.identifier
+        self.secure = element.secure
+        self.enabled = element.enabled
+        self.focused = element.focused
+        self.selected = element.selected
+        self.offscreen = element.offscreen
+        self.actions = element.actions
+        self.frame = element.frame
+        self.depth = element.depth
+    }
+}
+
+public struct ObservationImage: Codable, Equatable, Sendable {
+    public var pngBase64: String
+    public var imageWidth: Int
+    public var imageHeight: Int
+    public var logicalWidth: Double
+    public var logicalHeight: Double
+
+    public init(pngBase64: String, imageWidth: Int, imageHeight: Int, logicalWidth: Double, logicalHeight: Double) {
+        self.pngBase64 = pngBase64
+        self.imageWidth = imageWidth
+        self.imageHeight = imageHeight
+        self.logicalWidth = logicalWidth
+        self.logicalHeight = logicalHeight
+    }
+}
+
+public struct ObservationResult: Codable, Equatable, Sendable {
+    public var snapshotId: String
+    public var target: HelperTargetInfo
+    public var treeText: String
+    public var elements: [ObservationElement]
+    public var truncated: Bool
+    public var omitted: Int
+    public var secureFieldFocused: Bool
+    public var hasSecureFields: Bool
+    public var systemDialog: Bool
+    public var image: ObservationImage?
+
+    public init(
+        snapshotId: String,
+        target: HelperTargetInfo,
+        treeText: String,
+        elements: [ObservationElement],
+        truncated: Bool,
+        omitted: Int,
+        secureFieldFocused: Bool,
+        hasSecureFields: Bool,
+        systemDialog: Bool,
+        image: ObservationImage? = nil
+    ) {
+        self.snapshotId = snapshotId
+        self.target = target
+        self.treeText = treeText
+        self.elements = elements
+        self.truncated = truncated
+        self.omitted = omitted
+        self.secureFieldFocused = secureFieldFocused
+        self.hasSecureFields = hasSecureFields
+        self.systemDialog = systemDialog
+        self.image = image
+    }
+}
+
+public struct FrameResult: Codable, Equatable, Sendable {
+    public var jpegBase64: String
+    public var width: Int
+    public var height: Int
+    public var logicalWidth: Double
+    public var logicalHeight: Double
+    public var cursor: HelperCursor?
+
+    public init(
+        jpegBase64: String,
+        width: Int,
+        height: Int,
+        logicalWidth: Double,
+        logicalHeight: Double,
+        cursor: HelperCursor? = nil
+    ) {
+        self.jpegBase64 = jpegBase64
+        self.width = width
+        self.height = height
+        self.logicalWidth = logicalWidth
+        self.logicalHeight = logicalHeight
+        self.cursor = cursor
+    }
+}

@@ -13,6 +13,7 @@ export type FakeHelperOptions = {
   socketPath: string
   token?: string
   build?: string
+  helloOkOnly?: boolean
   handler?: (method: string, params: any, server: FakeHelperServer) => FakeMethodResult
 }
 
@@ -20,6 +21,7 @@ export class FakeHelperServer {
   readonly socketPath: string
   readonly token?: string
   readonly build: string
+  readonly helloOkOnly: boolean
   readonly handler?: FakeHelperOptions["handler"]
   readonly requests: Array<{ id: number | null; method: string; params: any }> = []
   readonly sockets = new Set<Socket>()
@@ -31,6 +33,7 @@ export class FakeHelperServer {
     this.socketPath = options.socketPath
     this.token = options.token
     this.build = options.build ?? "build-1"
+    this.helloOkOnly = options.helloOkOnly ?? false
     this.handler = options.handler
   }
 
@@ -108,7 +111,10 @@ export class FakeHelperServer {
       }
       this.hellos += 1
       setAuthenticated(true)
-      this.write(socket, { jsonrpc: "2.0", id, result: { ok: true, version: "0.1.0", build: this.build, pid: process.pid, uptimeSeconds: 1, permissions: { accessibility: true, screenRecording: true } } })
+      const helloResult = this.helloOkOnly
+        ? { ok: true }
+        : { ok: true, version: "0.1.0", build: this.build, pid: process.pid, uptimeSeconds: 1, permissions: { accessibility: true, screenRecording: true } }
+      this.write(socket, { jsonrpc: "2.0", id, result: helloResult })
       return
     }
 

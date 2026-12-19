@@ -191,4 +191,15 @@ final class AXTreeTests: XCTestCase {
         XCTAssertEqual(tree.text, "e1  button  \"Save\"  [enabled, AXPress]")
         XCTAssertEqual(tree.elements.count, 1)
     }
+
+    func testSourceIdsPropagateToReducedElements() {
+        let root = AXNodeSnapshot(role: "AXWindow", children: [
+            AXNodeSnapshot(role: "AXGroup", children: [
+                AXNodeSnapshot(role: "AXButton", title: "A", sourceId: 3),
+            ]),
+            AXNodeSnapshot(role: "AXButton", title: "B", sourceId: 5),
+        ])
+        let tree = reduceAXTree(root: root, windowBounds: window, limits: .compact)
+        XCTAssertEqual(tree.elements.map(\.sourceId), [3, 5])
+    }
 }

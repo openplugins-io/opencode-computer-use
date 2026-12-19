@@ -33,7 +33,7 @@ public enum SnapshotStoreError: Error, Equatable, Sendable {
     case stalePreflight
 }
 
-public final class SnapshotStore<ElementRef: AnyObject> {
+public final class SnapshotStore<ElementRef: AnyObject>: @unchecked Sendable {
     private let lock = NSLock()
     private let snapshotTTL: TimeInterval
     private let preflightTTL: TimeInterval

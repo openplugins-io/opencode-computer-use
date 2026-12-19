@@ -14,7 +14,7 @@ afterEach(async () => {
   }
 })
 
-async function setup(options: { handler?: ConstructorParameters<typeof FakeHelperServer>[0]["handler"]; build?: string; token?: string } = {}) {
+async function setup(options: { handler?: ConstructorParameters<typeof FakeHelperServer>[0]["handler"]; build?: string; token?: string; helloOkOnly?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "computer-use-client-"))
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }))
   const socketPath = join(dir, "h.sock")
@@ -23,6 +23,7 @@ async function setup(options: { handler?: ConstructorParameters<typeof FakeHelpe
     socketPath,
     token: options.token,
     build: options.build ?? "build-1",
+    helloOkOnly: options.helloOkOnly,
     handler: options.handler,
   })
   cleanup.push(() => server.stop())
@@ -160,6 +161,27 @@ describe("HelperClient", () => {
     expect(server.shutdowns).toBe(1)
     expect(launches).toBe(1)
     expect(second.hellos).toBe(1)
+  })
+
+  it("falls back to ping for build checks when hello returns only {ok:true}", async () => {
+    const { dir, socketPath, server } = await setup({ build: "old-build", helloOkOnly: true })
+    await server.start()
+    const second = new FakeHelperServer({ socketPath, build: "build-1", helloOkOnly: true })
+    cleanup.push(() => second.stop())
+    let launches = 0
+    const { client } = makeClient(dir, {
+      launcher: async () => {
+        launches += 1
+        await server.stop()
+        await second.start()
+      },
+    })
+    await expect(client.request("ping")).resolves.toMatchObject({ build: "build-1" })
+    expect(server.shutdowns).toBe(1)
+    expect(server.requests.filter((request) => request.method === "ping")).toHaveLength(1)
+    expect(launches).toBe(1)
+    expect(second.hellos).toBe(1)
+    expect(second.requests.filter((request) => request.method === "ping")).toHaveLength(2)
   })
 
   it("throws helper_version_mismatch after one relaunch when the build still differs", async () => {

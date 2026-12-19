@@ -77,6 +77,19 @@ public enum Geometry {
         )
     }
 
+    public static func frameImageSize(
+        logical: (width: Double, height: Double),
+        maxWidth: Double
+    ) -> (width: Int, height: Int) {
+        guard logical.width > 0, logical.height > 0, maxWidth > 0 else { return (1, 1) }
+        let targetWidth = min(maxWidth, logical.width)
+        let scale = targetWidth / logical.width
+        return (
+            max(1, Int(targetWidth.rounded())),
+            max(1, Int((logical.height * scale).rounded()))
+        )
+    }
+
     public static func mapImagePointToLogical(
         imagePoint: Point2D,
         imageSize: (width: Double, height: Double),

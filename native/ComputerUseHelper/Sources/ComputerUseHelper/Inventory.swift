@@ -61,6 +61,17 @@ enum Inventory {
         }
     }
 
+    static func backingScale(for bounds: Rect2D) -> CGFloat {
+        let center = CGPoint(x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2)
+        return NSScreen.screens.first(where: { screen in
+            screen.frame.contains(center)
+        })?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+    }
+
+    static func window(pid: Int32, windowId: UInt32, onScreenOnly: Bool = true) -> WindowInfo? {
+        normalWindows(forPid: pid, onScreenOnly: onScreenOnly).first { $0.windowId == windowId }
+    }
+
     static func runningApps() -> [HelperAppInfo] {
         let apps = NSWorkspace.shared.runningApplications.filter { app in
             app.activationPolicy == .regular && app.processIdentifier != getpid()
@@ -295,9 +306,7 @@ enum Inventory {
                 message: "\(appName) is running but no normal window appeared within 10s"
             )
         }
-        let scale = NSScreen.screens.first(where: { screen in
-            screen.frame.contains(CGPoint(x: window.bounds.x + window.bounds.width / 2, y: window.bounds.y + window.bounds.height / 2))
-        })?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2.0
+        let scale = backingScale(for: window.bounds)
 
         let target = LeaseTarget(
             pid: pid,
