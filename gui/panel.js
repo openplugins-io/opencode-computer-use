@@ -1122,7 +1122,7 @@ function buildPendingCard(env, entry, pending) {
 
   return ui.box(
     { ...CARD, key: "comp-pending-card", fill, border },
-    children,
+    [ui.col({ key: "comp-pending-col", w: "full", gap: 6 }, children)],
   )
 }
 
