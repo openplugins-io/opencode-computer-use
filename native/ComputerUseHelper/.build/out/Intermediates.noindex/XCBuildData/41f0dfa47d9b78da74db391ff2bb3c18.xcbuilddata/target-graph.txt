@@ -1,0 +1,14 @@
+Target dependency graph (5 targets)
+Target 'AllIncludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'ComputerUseCoreTests-product' in project 'ComputerUseHelper'
+➜ Dependency on target 'ComputerUseCoreTests-product' in project 'ComputerUseHelper' via transitive dependency through 'ComputerUseCoreTests-test-runner'
+➜ Explicit dependency on target 'ComputerUseCore-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseHelper-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseHelper-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCore-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCoreTests-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCore' in project 'ComputerUseHelper' (no dependencies)

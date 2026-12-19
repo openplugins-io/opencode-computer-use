@@ -1,0 +1,46 @@
+{
+  "" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary.dia",
+    "emit-module-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary-emit-module.dia",
+    "pch" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/ComputerUseCore-primary.swiftdeps"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/AXTree.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/AXTree.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/AXTree.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/AXTree.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/Geometry.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Geometry.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Geometry.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Geometry.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/JSONRPC.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/JSONRPC.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/JSONRPC.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/JSONRPC.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/KeyChord.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/KeyChord.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/KeyChord.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/KeyChord.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/Protocol.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Protocol.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Protocol.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/Protocol.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/SnapshotStore.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SnapshotStore.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SnapshotStore.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SnapshotStore.o"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Sources/ComputerUseCore/SocketServer.swift" : {
+    "index-unit-output-path" : "/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SocketServer.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SocketServer.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Release/ComputerUseCore-t.build/Objects-normal/arm64/SocketServer.o"
+  }
+}

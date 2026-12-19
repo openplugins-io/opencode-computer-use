@@ -1,0 +1,4 @@
+Target dependency graph (2 targets)
+Target 'ComputerUseHelper-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCore' in project 'ComputerUseHelper' (no dependencies)

@@ -1,0 +1,69 @@
+{
+  "" : {
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/ComputerUseCoreTests-primary.dia",
+    "emit-module-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/ComputerUseCoreTests-primary-emit-module.d",
+    "emit-module-diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/ComputerUseCoreTests-primary-emit-module.dia",
+    "pch" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/ComputerUseCoreTests-primary-Bridging-header.pch",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/ComputerUseCoreTests-primary.swiftdeps"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/DerivedSources/test_entry_point.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/test_entry_point~partial.swiftmodule"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Tests/ComputerUseCoreTests/AXTreeTests.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/AXTreeTests~partial.swiftmodule"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Tests/ComputerUseCoreTests/GeometryTests.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/GeometryTests~partial.swiftmodule"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Tests/ComputerUseCoreTests/KeyChordTests.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/KeyChordTests~partial.swiftmodule"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Tests/ComputerUseCoreTests/SnapshotStoreTests.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SnapshotStoreTests~partial.swiftmodule"
+  },
+  "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/Tests/ComputerUseCoreTests/SocketServerTests.swift" : {
+    "const-values" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.swiftconstvalues",
+    "dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.d",
+    "diagnostics" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.dia",
+    "index-unit-output-path" : "/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.o",
+    "llvm-bc" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.bc",
+    "object" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.o",
+    "swift-dependencies" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests.swiftdeps",
+    "swiftmodule" : "/Users/danishhakim/Documents/Default Project/opencode-computer-use/native/ComputerUseHelper/.build/out/Intermediates.noindex/ComputerUseHelper.build/Debug/ComputerUseCoreTests-p.build/Objects-normal/arm64/SocketServerTests~partial.swiftmodule"
+  }
+}

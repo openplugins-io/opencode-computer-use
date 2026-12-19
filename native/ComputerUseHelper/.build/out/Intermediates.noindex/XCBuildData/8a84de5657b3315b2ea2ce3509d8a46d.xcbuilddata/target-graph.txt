@@ -1,0 +1,10 @@
+Target dependency graph (4 targets)
+Target 'AllExcludingTests' in project 'Aggregate'
+➜ Explicit dependency on target 'ComputerUseCore-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseHelper-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseHelper-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCore-product' in project 'ComputerUseHelper'
+➜ Explicit dependency on target 'ComputerUseCore' in project 'ComputerUseHelper'
+Target 'ComputerUseCore' in project 'ComputerUseHelper' (no dependencies)
