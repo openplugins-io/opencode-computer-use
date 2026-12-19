@@ -956,6 +956,16 @@ export class ComputerEngine {
     return { text: lines.join("\n"), images: [] }
   }
 
+  async runningApps(): Promise<HelperApp[]> {
+    try {
+      const response = await this.deps.helper.request<{ apps: HelperApp[] }>("apps.list")
+      return Array.isArray(response?.apps) ? response.apps : []
+    } catch (error) {
+      this.noteHelperError(error)
+      return []
+    }
+  }
+
   async apps(sessionID: string): Promise<ToolOutcome> {
     const settings = this.deps.settings.get()
     const record = this.records.get(sessionID)
