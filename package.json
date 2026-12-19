@@ -48,6 +48,11 @@
     "typescript": "^5.7.0",
     "vitest": "^5.0.5"
   },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.19",
+    "tar": "8.1.10"
+  },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/openplugins-io/opencode-computer-use.git"
