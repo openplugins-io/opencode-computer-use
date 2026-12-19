@@ -388,6 +388,11 @@ public struct ObservationElement: Codable, Equatable, Sendable {
     }
 
     public init(_ element: ReducedElement) {
+        self.init(element, windowBounds: nil)
+    }
+
+    /// Converts the raw global AX frame into window-local logical points when windowBounds is provided.
+    public init(_ element: ReducedElement, windowBounds: Rect2D?) {
         self.ref = element.ref
         self.role = element.role
         self.subrole = element.subrole
@@ -400,7 +405,16 @@ public struct ObservationElement: Codable, Equatable, Sendable {
         self.selected = element.selected
         self.offscreen = element.offscreen
         self.actions = element.actions
-        self.frame = element.frame
+        if let frame = element.frame, let windowBounds {
+            self.frame = Rect2D(
+                x: frame.x - windowBounds.x,
+                y: frame.y - windowBounds.y,
+                width: frame.width,
+                height: frame.height
+            )
+        } else {
+            self.frame = element.frame
+        }
         self.depth = element.depth
     }
 }

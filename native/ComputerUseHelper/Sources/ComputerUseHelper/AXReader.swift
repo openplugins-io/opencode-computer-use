@@ -175,7 +175,7 @@ enum AXReader {
 
     // MARK: - Window lookup
 
-    private static func windows(of app: AXUIElement) -> [AXUIElement] {
+    static func windows(of app: AXUIElement) -> [AXUIElement] {
         var result = arrayAttribute(app, kAXWindowsAttribute)
         for name in [kAXMainWindowAttribute, kAXFocusedWindowAttribute] {
             if let window = elementAttribute(app, name), !result.contains(where: { CFEqual($0, window) }) {
@@ -185,7 +185,7 @@ enum AXReader {
         return result
     }
 
-    private static func findWindow(
+    static func findWindow(
         in windows: [AXUIElement],
         windowId: UInt32,
         expectedBounds: Rect2D?,
@@ -234,7 +234,7 @@ enum AXReader {
         }
     }
 
-    private static func focusedElement(app: AXUIElement, pid: Int32) -> AXUIElement? {
+    static func focusedElement(app: AXUIElement, pid: Int32) -> AXUIElement? {
         if let element = elementAttribute(app, kAXFocusedUIElementAttribute) {
             return element
         }
@@ -388,39 +388,129 @@ enum AXReader {
         return false
     }
 
+    // MARK: - Shared helpers for preflight/actions
+
+    static func focusedElement(pid: Int32) -> AXUIElement? {
+        let app = appElement(pid: pid)
+        return focusedElement(app: app, pid: pid)
+    }
+
+    static func windowElement(
+        pid: Int32,
+        bundleId: String,
+        windowId: UInt32,
+        expectedBounds: Rect2D?,
+        expectedTitle: String?
+    ) -> AXUIElement? {
+        _ = bundleId
+        let app = appElement(pid: pid)
+        let axWindows = windows(of: app)
+        return findWindow(
+            in: axWindows,
+            windowId: windowId,
+            expectedBounds: expectedBounds,
+            expectedTitle: expectedTitle
+        ) ?? elementAttribute(app, kAXMainWindowAttribute)
+            ?? elementAttribute(app, kAXFocusedWindowAttribute)
+            ?? axWindows.first
+    }
+
+    static func actionNames(of element: AXUIElement) -> [String] {
+        var names: CFArray?
+        let error = AXUIElementCopyActionNames(element, &names)
+        guard error == .success, let names else { return [] }
+        return (names as? [String]) ?? []
+    }
+
+    @discardableResult
+    static func performAction(_ element: AXUIElement, _ action: String) -> Bool {
+        AXUIElementPerformAction(element, action as CFString) == .success
+    }
+
+    static func isAttributeSettable(_ element: AXUIElement, _ name: String) -> Bool {
+        var settable = DarwinBoolean(false)
+        let error = AXUIElementIsAttributeSettable(element, name as CFString, &settable)
+        return error == .success && settable.boolValue
+    }
+
+    @discardableResult
+    static func setAttributeValue(_ element: AXUIElement, _ name: String, _ value: CFTypeRef) -> Bool {
+        AXUIElementSetAttributeValue(element, name as CFString, value) == .success
+    }
+
+    @discardableResult
+    static func setStringValue(_ element: AXUIElement, _ name: String, _ value: String) -> Bool {
+        setAttributeValue(element, name, value as CFString)
+    }
+
+    @discardableResult
+    static func setBoolAttribute(_ element: AXUIElement, _ name: String, _ value: Bool) -> Bool {
+        setAttributeValue(element, name, value ? (kCFBooleanTrue as CFTypeRef) : (kCFBooleanFalse as CFTypeRef))
+    }
+
+    static func elementAtPosition(pid: Int32, x: Double, y: Double) -> AXUIElement? {
+        let app = appElement(pid: pid)
+        var element: AXUIElement?
+        let error = AXUIElementCopyElementAtPosition(app, Float(x), Float(y), &element)
+        guard error == .success, let element else { return nil }
+        return element
+    }
+
+    static func parent(of element: AXUIElement) -> AXUIElement? {
+        elementAttribute(element, kAXParentAttribute)
+    }
+
+    static func menuBar(of app: AXUIElement) -> AXUIElement? {
+        elementAttribute(app, kAXMenuBarAttribute)
+    }
+
+    static func pid(of element: AXUIElement) -> Int32 {
+        var value: pid_t = 0
+        AXUIElementGetPid(element, &value)
+        return value
+    }
+
+    static func doubleAttribute(_ element: AXUIElement, _ name: String) -> Double? {
+        (copyAttribute(element, name) as? NSNumber)?.doubleValue
+    }
+
+    static func cleanValue(_ raw: String?, limit: Int = 400) -> String? {
+        clean(raw, limit: limit)
+    }
+
     // MARK: - Attribute helpers (unbudgeted)
 
-    private static func copyAttribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
+    static func copyAttribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {
         var value: CFTypeRef?
         let error = AXUIElementCopyAttributeValue(element, name as CFString, &value)
         return error == .success ? value : nil
     }
 
-    private static func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
+    static func stringAttribute(_ element: AXUIElement, _ name: String) -> String? {
         guard let value = copyAttribute(element, name) else { return nil }
         return stringValue(value)
     }
 
-    private static func intAttribute(_ element: AXUIElement, _ name: String) -> Int? {
+    static func intAttribute(_ element: AXUIElement, _ name: String) -> Int? {
         guard let value = copyAttribute(element, name) else { return nil }
         return (value as? NSNumber)?.intValue
     }
 
-    private static func elementAttribute(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+    static func elementAttribute(_ element: AXUIElement, _ name: String) -> AXUIElement? {
         guard let value = copyAttribute(element, name) else { return nil }
         return axElement(from: value)
     }
 
-    private static func arrayAttribute(_ element: AXUIElement, _ name: String) -> [AXUIElement] {
+    static func arrayAttribute(_ element: AXUIElement, _ name: String) -> [AXUIElement] {
         guard let value = copyAttribute(element, name) else { return [] }
         return axArray(from: value)
     }
 
-    private static func childrenAttribute(_ element: AXUIElement) -> [AXUIElement] {
+    static func childrenAttribute(_ element: AXUIElement) -> [AXUIElement] {
         arrayAttribute(element, kAXChildrenAttribute)
     }
 
-    private static func frameAttribute(_ element: AXUIElement) -> Rect2D? {
+    static func frameAttribute(_ element: AXUIElement) -> Rect2D? {
         guard let positionValue = copyAttribute(element, kAXPositionAttribute),
               let sizeValue = copyAttribute(element, kAXSizeAttribute),
               let position = axValue(from: positionValue),

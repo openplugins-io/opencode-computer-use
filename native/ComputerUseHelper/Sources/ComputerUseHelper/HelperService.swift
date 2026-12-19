@@ -22,6 +22,7 @@ struct FrameParams: Decodable {
 final class HelperService {
     let leaseState = LeaseState()
     let snapshots = SnapshotStore<AXUIElement>()
+    let overlay = OverlayManager()
     private let startedAt = Date()
     private var cleanupTask: Task<Void, Never>?
     var onShutdown: (@Sendable () -> Void)?
@@ -69,6 +70,7 @@ final class HelperService {
     private func cleanupStaleLeases() {
         for lease in leaseState.cleanupStale() {
             snapshots.release(lease: lease)
+            overlay.release(lease: lease)
         }
     }
 
@@ -131,7 +133,8 @@ final class HelperService {
                 let observation = try await ObservationEngine.observe(
                     observeParams,
                     snapshots: snapshots,
-                    leaseState: leaseState
+                    leaseState: leaseState,
+                    overlay: overlay
                 )
                 return .success(try encode(observation))
 
@@ -140,8 +143,38 @@ final class HelperService {
                 let frame = try await ObservationEngine.frame(frameParams, leaseState: leaseState)
                 return .success(try encode(frame))
 
+            case "preflight":
+                let preflightParams = try decode(PreflightParams.self, params)
+                let result = try await PreflightService.preflight(
+                    preflightParams,
+                    snapshots: snapshots,
+                    leaseState: leaseState
+                )
+                return .success(try encode(result))
+
+            case "act":
+                let actParams = try decode(ActParams.self, params)
+                let result = try await ActionService.act(
+                    actParams,
+                    snapshots: snapshots,
+                    leaseState: leaseState,
+                    overlay: overlay
+                )
+                return .success(try encode(result))
+
+            case "overlay.configure":
+                guard let lease = string("lease", from: params), !lease.isEmpty else {
+                    throw RPCError(code: "invalid_request", message: "overlay.configure needs lease")
+                }
+                guard let enabled = params?.objectValue?["enabled"]?.boolValue else {
+                    throw RPCError(code: "invalid_request", message: "overlay.configure needs enabled")
+                }
+                overlay.configure(lease: lease, enabled: enabled, leaseState: leaseState)
+                return .success(.object(["ok": .bool(true)]))
+
             case "release":
                 if let lease = string("lease", from: params) {
+                    overlay.release(lease: lease)
                     leaseState.removeTarget(for: lease)
                     snapshots.release(lease: lease)
                 }
@@ -165,7 +198,7 @@ final class HelperService {
     }
 }
 
-private struct AppScope {
+struct AppScope {
     let pid: Int32
     let bundleId: String
     let appName: String
@@ -213,7 +246,8 @@ enum ObservationEngine {
     static func observe(
         _ params: ObserveParams,
         snapshots: SnapshotStore<AXUIElement>,
-        leaseState: LeaseState
+        leaseState: LeaseState,
+        overlay: OverlayManager
     ) async throws -> ObservationResult {
         let lease = params.lease.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !lease.isEmpty else {
@@ -303,7 +337,7 @@ enum ObservationEngine {
             }
             let reduced = reduceAXTree(root: read.root, windowBounds: resolved.window.bounds, limits: limits)
             treeText = reduced.text
-            elements = reduced.elements.map(ObservationElement.init)
+            elements = reduced.elements.map { ObservationElement($0, windowBounds: resolved.window.bounds) }
             truncated = reduced.truncated
             omitted = reduced.omitted
             if read.rawTruncated {
@@ -344,6 +378,7 @@ enum ObservationEngine {
         )
         leaseState.setTarget(leaseTarget, for: lease)
         leaseState.touch(lease)
+        await overlay.targetChanged(lease: lease, target: leaseTarget, cursor: leaseState.cursor(for: lease))
 
         return ObservationResult(
             snapshotId: snapshot.id,
@@ -526,7 +561,7 @@ enum ObservationEngine {
         )
     }
 
-    private static func identitiesMatch(_ lhs: String, _ rhs: String) -> Bool {
+    static func identitiesMatch(_ lhs: String, _ rhs: String) -> Bool {
         if lhs == rhs { return true }
         func parse(_ value: String) -> (pid: Int32, time: Double)? {
             let parts = value.split(separator: ":", maxSplits: 1).map(String.init)
@@ -537,7 +572,7 @@ enum ObservationEngine {
         return abs(left.time - right.time) < 1.0
     }
 
-    private static func permissionMissing(_ permission: String) -> RPCError {
+    static func permissionMissing(_ permission: String) -> RPCError {
         let message: String
         switch permission {
         case "accessibility":
