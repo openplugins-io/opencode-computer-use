@@ -47,5 +47,13 @@
     "@types/node": "^22.10.0",
     "typescript": "^5.7.0",
     "vitest": "^5.0.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/openplugins-io/opencode-computer-use.git"
+  },
+  "homepage": "https://github.com/openplugins-io/opencode-computer-use#readme",
+  "bugs": {
+    "url": "https://github.com/openplugins-io/opencode-computer-use/issues"
   }
 }

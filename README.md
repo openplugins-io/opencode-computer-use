@@ -12,9 +12,25 @@ The helper is built from source on first use and signed for your machine. It use
 - Node.js 22+ for development and tests.
 - Accessibility and Screen Recording permission granted to the helper app, **OpenCode Computer Use** (`bin/ComputerUseHelper.app`).
 
+## Install from OpenPlugins
+
+Install the OpenPlugins Marketplace plugin in OpenCode Desktop:
+
+```sh
+opencode plugin add github:openplugins-io/opencode-marketplace
+```
+
+Then open **Settings → Marketplace** and install **Computer Use** from the seeded `openplugins-io/marketplace` source. You can also install directly from GitHub or use a local checkout with the steps below.
+
 ## Install
 
-Add the absolute checkout path to the `plugins` array in `~/.config/opencode/opencode.jsonc`:
+Install directly from GitHub with OpenCode's plugin installer:
+
+```sh
+opencode plugin add github:openplugins-io/opencode-computer-use
+```
+
+Or add the absolute checkout path to the `plugins` array in `~/.config/opencode/opencode.jsonc`:
 
 ```jsonc
 {
@@ -25,7 +41,7 @@ Add the absolute checkout path to the `plugins` array in `~/.config/opencode/ope
 }
 ```
 
-A published GitHub package reference works the same way if you install from GitHub. Reload OpenCode Desktop (reload the window or let the config watcher pick up the change).
+Reload OpenCode Desktop (reload the window or let the config watcher pick up the change).
 
 On first use the server plugin lazily builds `bin/ComputerUseHelper.app` with `scripts/build-helper.mjs` and writes `bin/helper-build.json` (the build marker is compared against the Swift sources and rebuilt when they change). The `@opencode/plugin` `2.6.4` and `effect` `4.1.0` runtime dependencies are declared in `package.json`.
 
