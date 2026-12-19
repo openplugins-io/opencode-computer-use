@@ -1,4 +1,0 @@
-module ComputerUseCore {
-header "ComputerUseCore-Swift.h"
-export *
-}
