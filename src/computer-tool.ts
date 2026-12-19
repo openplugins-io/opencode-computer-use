@@ -1,5 +1,5 @@
 import type { JsonSchema } from "effect"
-import type { ComputerAction, ToolOutcome } from "./actions"
+import { keyChordError, type ComputerAction, type ToolOutcome } from "./actions"
 import type { ComputerEngine, TreeMode } from "./engine"
 
 const MODIFIERS = ["cmd", "shift", "alt", "ctrl"] as const
@@ -228,6 +228,8 @@ function parseAction(raw: unknown, index: number): ComputerAction {
         }
         keys.push(key.trim())
       }
+      const keyError = keyChordError(keys)
+      if (keyError) fail(`${label} ${keyError}`)
       const count =
         raw.count === undefined ? undefined : parseBounds(raw.count, `${label} count`, 1, 20)
       return {

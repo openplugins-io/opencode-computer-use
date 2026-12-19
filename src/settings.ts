@@ -184,39 +184,51 @@ export function mergeSettingsPatch(
 export class SettingsStore {
   loadError?: string
   private current: ComputerSettings = cloneSettings(DEFAULT_SETTINGS)
+  private mutations: Promise<void> = Promise.resolve()
 
   constructor(
     readonly file: string,
     private readonly now: () => string = () => new Date().toISOString(),
   ) {}
 
+  private enqueue<T>(work: () => Promise<T>): Promise<T> {
+    const run = this.mutations.then(work, work)
+    this.mutations = run.then(
+      () => undefined,
+      () => undefined,
+    )
+    return run
+  }
+
   async load(): Promise<ComputerSettings> {
-    let text: string
-    try {
-      text = await readFile(this.file, "utf8")
-    } catch (error) {
-      this.loadError = undefined
-      this.current = cloneSettings(DEFAULT_SETTINGS)
-      const code = (error as NodeJS.ErrnoException | undefined)?.code
-      if (code !== "ENOENT") {
-        this.loadError = `Could not read settings: ${error instanceof Error ? error.message : String(error)}`
+    return this.enqueue(async () => {
+      let text: string
+      try {
+        text = await readFile(this.file, "utf8")
+      } catch (error) {
+        this.loadError = undefined
+        this.current = cloneSettings(DEFAULT_SETTINGS)
+        const code = (error as NodeJS.ErrnoException | undefined)?.code
+        if (code !== "ENOENT") {
+          this.loadError = `Could not read settings: ${error instanceof Error ? error.message : String(error)}`
+        }
+        return this.get()
       }
-      return this.get()
-    }
 
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(text)
-    } catch (error) {
-      this.current = cloneSettings(DEFAULT_SETTINGS)
-      this.loadError = `Invalid settings JSON: ${error instanceof Error ? error.message : String(error)}`
-      return this.get()
-    }
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(text)
+      } catch (error) {
+        this.current = cloneSettings(DEFAULT_SETTINGS)
+        this.loadError = `Invalid settings JSON: ${error instanceof Error ? error.message : String(error)}`
+        return this.get()
+      }
 
-    const result = parseSettings(parsed)
-    this.current = result.settings
-    this.loadError = result.error
-    return this.get()
+      const result = parseSettings(parsed)
+      this.current = result.settings
+      this.loadError = result.error
+      return this.get()
+    })
   }
 
   get(): ComputerSettings {
@@ -224,35 +236,41 @@ export class SettingsStore {
   }
 
   async update(patch: SettingsPatch): Promise<ComputerSettings> {
-    const next = mergeSettingsPatch(this.current, patch)
-    await this.write(next)
-    this.current = next
-    return this.get()
+    return this.enqueue(async () => {
+      const next = mergeSettingsPatch(this.current, patch)
+      await this.write(next)
+      this.current = next
+      return this.get()
+    })
   }
 
   async setAppPolicy(bundleId: string, name: string, policy: AppPolicy): Promise<ComputerSettings> {
     const id = bundleId.trim()
     if (!id) throw new Error("setAppPolicy needs a bundle ID.")
-    const next = cloneSettings(this.current)
-    const coerced = coerceAppPolicy(id, isPolicy(policy) ? policy : "ask")
-    next.apps[id] = {
-      name: name.trim() || id,
-      policy: coerced,
-      updatedAt: this.now(),
-    }
-    await this.write(next)
-    this.current = next
-    return this.get()
+    return this.enqueue(async () => {
+      const next = cloneSettings(this.current)
+      const coerced = coerceAppPolicy(id, isPolicy(policy) ? policy : "ask")
+      next.apps[id] = {
+        name: name.trim() || id,
+        policy: coerced,
+        updatedAt: this.now(),
+      }
+      await this.write(next)
+      this.current = next
+      return this.get()
+    })
   }
 
   async removeAppPolicy(bundleId: string): Promise<ComputerSettings> {
-    const next = cloneSettings(this.current)
-    if (bundleId in next.apps) {
-      delete next.apps[bundleId]
-      await this.write(next)
-      this.current = next
-    }
-    return this.get()
+    return this.enqueue(async () => {
+      const next = cloneSettings(this.current)
+      if (bundleId in next.apps) {
+        delete next.apps[bundleId]
+        await this.write(next)
+        this.current = next
+      }
+      return this.get()
+    })
   }
 
   private async write(settings: ComputerSettings): Promise<void> {

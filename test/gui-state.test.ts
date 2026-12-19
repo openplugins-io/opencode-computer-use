@@ -102,7 +102,7 @@ describe("gui state helpers", () => {
     expect(phaseLabel(readyState({ phase: "handoff" }))).toBe("Waiting for you")
     expect(phaseLabel(readyState({ phase: "paused" }))).toBe("Paused")
     expect(phaseLabel(readyState({ phase: "human" }))).toBe("You have control")
-    expect(phaseLabel(readyState({ phase: "error" }))).toBe("Needs setup")
+    expect(phaseLabel(readyState({ phase: "error" }))).toBe("Error")
     expect(phaseLabel(readyState({ enabled: false }))).toBe("Needs setup")
     expect(
       phaseLabel(
@@ -126,6 +126,31 @@ describe("gui state helpers", () => {
       ),
     ).toBe("Needs setup")
     expect(phaseLabel(undefined)).toBe("Needs setup")
+
+    const unknownHelper = {
+      ready: false,
+      error: "not checked yet",
+      permissions: { accessibility: false, screenRecording: false },
+    }
+    expect(
+      phaseLabel(readyState({ phase: "waiting-approval", helper: unknownHelper })),
+    ).toBe("Waiting for you")
+    expect(phaseLabel(readyState({ phase: "handoff", helper: unknownHelper }))).toBe(
+      "Waiting for you",
+    )
+    expect(
+      phaseLabel(
+        readyState({
+          phase: "observing",
+          target: { name: "TextEdit" },
+          helper: unknownHelper,
+        }),
+      ),
+    ).toBe("Agent is using TextEdit")
+    expect(phaseLabel(readyState({ phase: "paused", enabled: false }))).toBe("Paused")
+    expect(phaseLabel(readyState({ phase: "human", helper: unknownHelper }))).toBe(
+      "You have control",
+    )
   })
 
   it("maps phases to semantic tones", () => {
@@ -138,6 +163,18 @@ describe("gui state helpers", () => {
     expect(phaseTone(readyState({ phase: "error" }))).toBe("danger")
     expect(phaseTone(readyState({ enabled: false }))).toBe("warning")
     expect(phaseTone(undefined)).toBe("warning")
+
+    const unknownHelper = {
+      ready: false,
+      error: "not checked yet",
+      permissions: { accessibility: false, screenRecording: false },
+    }
+    expect(phaseTone(readyState({ phase: "waiting-approval", helper: unknownHelper }))).toBe(
+      "warning",
+    )
+    expect(phaseTone(readyState({ phase: "human", helper: unknownHelper }))).toBe("accent")
+    expect(phaseTone(readyState({ phase: "paused", enabled: false }))).toBe("neutral")
+    expect(phaseTone(readyState({ phase: "error", enabled: false }))).toBe("danger")
   })
 
   it("builds pending card buttons for each prompt kind", () => {

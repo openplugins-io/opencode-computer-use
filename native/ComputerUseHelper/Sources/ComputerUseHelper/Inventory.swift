@@ -145,7 +145,7 @@ enum Inventory {
         }
 
         // Explicit .app path.
-        if spec.hasPrefix("/") || spec.hasPrefix("~") || spec.hasSuffix(".app") {
+        if spec.hasPrefix("/") || spec.hasPrefix("~") || spec.lowercased().hasSuffix(".app") {
             let path = (spec as NSString).expandingTildeInPath
             guard let info = bundleInfo(at: path) else {
                 throw RPCError(code: "app_not_found", message: "Could not resolve app bundle at \(path)")
@@ -326,9 +326,16 @@ enum Inventory {
         guard let target = leaseState.target(for: lease) else {
             throw RPCError(code: "no_target", message: "No target app for lease \(lease)")
         }
-        guard let app = NSRunningApplication(processIdentifier: target.pid) else {
+        guard NSRunningApplication(processIdentifier: target.pid) != nil else {
             throw RPCError(code: "app_not_running", message: "\(target.appName) is no longer running")
         }
-        app.activate(options: [.activateAllWindows])
+        do {
+            try Foreground.activate(pid: target.pid)
+        } catch let error as RPCError {
+            throw RPCError(
+                code: error.code,
+                message: "Could not bring \(target.appName) to the front: \(error.message)"
+            )
+        }
     }
 }

@@ -157,4 +157,26 @@ describe("SettingsStore", () => {
     expect(store.get().apps["com.apple.Notes"]).toBeUndefined()
     expect(store.get().apps["com.apple.TextEdit"]).toEqual(before.apps["com.apple.TextEdit"])
   })
+
+  it("serializes concurrent updates and app policy mutations without losing changes", async () => {
+    const file = join(tempDir(), "computer-use.json")
+    const store = new SettingsStore(file)
+    await store.load()
+    await Promise.all([
+      store.update({ allowForeground: true, approvalTimeoutSeconds: 90 }),
+      store.setAppPolicy("com.apple.TextEdit", "TextEdit", "allow"),
+      store.update({ confirmRisky: false }),
+      store.setAppPolicy("com.example.Other", "Other", "deny"),
+    ])
+    const settings = store.get()
+    expect(settings.allowForeground).toBe(true)
+    expect(settings.approvalTimeoutSeconds).toBe(90)
+    expect(settings.confirmRisky).toBe(false)
+    expect(settings.apps["com.apple.TextEdit"]?.policy).toBe("allow")
+    expect(settings.apps["com.example.Other"]?.policy).toBe("deny")
+
+    const reloaded = new SettingsStore(file)
+    await reloaded.load()
+    expect(reloaded.get()).toEqual(settings)
+  })
 })

@@ -59,7 +59,7 @@ function setupMissing(state) {
 
 /** @param {any} state */
 function phaseLabel(state) {
-  if (!state || typeof state !== "object" || setupMissing(state)) return "Needs setup"
+  if (!state || typeof state !== "object") return "Needs setup"
   const targetName =
     state.target && typeof state.target.name === "string" && state.target.name.trim()
       ? state.target.name.trim()
@@ -73,32 +73,19 @@ function phaseLabel(state) {
     case "human":
       return "You have control"
     case "error":
-      return "Needs setup"
+      return "Error"
     case "observing":
     case "acting":
       return targetName ? `Agent is using ${targetName}` : "Idle"
     case "idle":
     default:
-      return "Idle"
+      return setupMissing(state) ? "Needs setup" : "Idle"
   }
 }
 
 /** @param {any} state */
 function phaseTone(state) {
   if (!state || typeof state !== "object") return "warning"
-  if (state.enabled === false) return "warning"
-  const helper = state.helper
-  if (helper && typeof helper === "object") {
-    if (helper.ready === false) return "warning"
-    const permissions = helper.permissions
-    if (
-      permissions &&
-      typeof permissions === "object" &&
-      (permissions.accessibility === false || permissions.screenRecording === false)
-    ) {
-      return "warning"
-    }
-  }
   switch (state.phase) {
     case "error":
       return "danger"
@@ -110,9 +97,10 @@ function phaseTone(state) {
     case "human":
       return "accent"
     case "paused":
+      return "neutral"
     case "idle":
     default:
-      return "neutral"
+      return setupMissing(state) ? "warning" : "neutral"
   }
 }
 

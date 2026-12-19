@@ -1,4 +1,4 @@
-import type { ComputerAction, ToolOutcome } from "./actions"
+import { keyChordError, type ComputerAction, type ToolOutcome } from "./actions"
 import {
   ApprovalRegistry,
   HandoffRegistry,
@@ -24,6 +24,7 @@ import {
   type HelperPing,
   type HelperPort,
   type HelperPreflight,
+  type HelperPreflightTarget,
   type HelperTarget,
   type ResolvedApp,
 } from "./helper-protocol"
@@ -316,6 +317,8 @@ export function validateEngineActions(raw: unknown): ComputerAction[] {
         for (const key of item.keys) {
           if (!isNonEmptyString(key)) throw new EngineError("invalid_input", `${label} keypress keys must be non-empty strings.`)
         }
+        const chordError = keyChordError(item.keys as string[])
+        if (chordError) throw new EngineError("invalid_input", `${label} ${chordError}`)
         if (
           item.count !== undefined &&
           (typeof item.count !== "number" || !Number.isInteger(item.count) || item.count < 1 || item.count > 20)
@@ -464,7 +467,7 @@ export class ComputerEngine {
   }
 
   state(sessionID: string): SessionState {
-    const record = this.ensureRecord(sessionID)
+    const record = this.records.get(sessionID) ?? this.newRecord(sessionID)
     const settings = this.deps.settings.get()
     const approvalPending = this.approvals.pending(sessionID)
     const handoffPending = this.handoffs.pending(sessionID)
@@ -546,7 +549,11 @@ export class ComputerEngine {
 
   private async callHelper<T>(method: string, params: Record<string, unknown>): Promise<T> {
     try {
-      return await this.deps.helper.request<T>(method, params)
+      const result = await this.deps.helper.request<T>(method, params)
+      if (!this.helperStatus.ready && method !== "ping") {
+        await this.refreshHelperStatus()
+      }
+      return result
     } catch (error) {
       this.noteHelperError(error)
       if (error instanceof HelperError && error.code === "helper_unavailable") {
@@ -837,7 +844,14 @@ export class ComputerEngine {
       screenshot,
     }
     if (input.maxElements !== undefined) params.maxElements = input.maxElements
-    const selector = input.window ?? (target?.helperTarget ? String(target.helperTarget.windowId) : target?.windowSelector)
+    // Only the internal final capture stays pinned to the observed window; a fresh user
+    // observe without an explicit selector lets the helper choose the app's current window
+    // again so a closed/replaced window can recover.
+    const selector =
+      input.window ??
+      (meta.kind === "capture" && target?.helperTarget
+        ? String(target.helperTarget.windowId)
+        : target?.windowSelector)
     if (selector !== undefined && selector !== "") params.window = selector
 
     let obs: HelperObservation
@@ -1013,7 +1027,7 @@ export class ComputerEngine {
       windowTitle: string
     }
     try {
-      opened = await this.callHelper("app.open", { lease: sessionID, app: app.bundleId })
+      opened = await this.callHelper("app.open", { lease: sessionID, app: app.appPath ?? app.bundleId })
     } catch (error) {
       if (error instanceof EngineError) {
         record.phase = "error"
@@ -1202,6 +1216,127 @@ export class ComputerEngine {
     return { code: "error", message: error instanceof Error ? error.message : String(error) }
   }
 
+  private descriptorsMatchForApproval(a: HelperPreflightTarget, b: HelperPreflightTarget): boolean {
+    if ((a.role ?? "") !== (b.role ?? "")) return false
+    if ((a.label ?? "") !== (b.label ?? "")) return false
+    if ((a.title ?? "") !== (b.title ?? "")) return false
+    if ((a.description ?? "") !== (b.description ?? "")) return false
+    if ((a.identifier ?? "") !== (b.identifier ?? "")) return false
+    if (a.secure !== b.secure) return false
+    if (a.enabled !== b.enabled) return false
+    const af = a.frame
+    const bf = b.frame
+    if (!af || !bf) return !af && !bf
+    const tolerance = 2
+    return (
+      Math.abs(af.x - bf.x) <= tolerance &&
+      Math.abs(af.y - bf.y) <= tolerance &&
+      Math.abs(af.width - bf.width) <= tolerance &&
+      Math.abs(af.height - bf.height) <= tolerance
+    )
+  }
+
+  private preflightsMatchForApproval(a: HelperPreflight, b: HelperPreflight): boolean {
+    if (a.resolved !== b.resolved) return false
+    if (a.windowTitle !== b.windowTitle) return false
+    const af = a.windowFlags
+    const bf = b.windowFlags
+    if (
+      af.secureFieldFocused !== bf.secureFieldFocused ||
+      af.hasSecureFields !== bf.hasSecureFields ||
+      af.systemDialog !== bf.systemDialog
+    ) {
+      return false
+    }
+    if (a.targets.length !== b.targets.length) return false
+    for (let index = 0; index < a.targets.length; index++) {
+      if (!this.descriptorsMatchForApproval(a.targets[index], b.targets[index])) return false
+    }
+    if (!a.focus !== !b.focus) return false
+    if (a.focus && b.focus && !this.descriptorsMatchForApproval(a.focus, b.focus)) return false
+    return true
+  }
+
+  private async refreshApprovedPreflight(
+    record: SessionRecord,
+    sessionID: string,
+    snapshotID: string,
+    action: ComputerAction,
+    approved: HelperPreflight,
+    app: ResolvedApp,
+  ): Promise<
+    | { kind: "match"; preflight: HelperPreflight; snapshotID: string }
+    | { kind: "mismatch"; preflight?: HelperPreflight; snapshotID?: string; message: string }
+    | { kind: "error"; code: string; message: string }
+  > {
+    let fresh: HelperPreflight
+    try {
+      fresh = await this.callHelper<HelperPreflight>("preflight", { lease: sessionID, snapshotID, action })
+    } catch (error) {
+      const failure = this.mapPreflightOrActFailure(error)
+      if (failure.code !== "stale_snapshot") return { kind: "error", ...failure }
+      const previousTarget = record.target?.helperTarget
+      if (!previousTarget) {
+        return { kind: "error", code: "no_target", message: "No target is open; observe again." }
+      }
+      let refreshed: ToolOutcome
+      try {
+        refreshed = await this.performObserve(
+          record,
+          { tree: "compact", screenshot: false, window: String(previousTarget.windowId) },
+          { kind: "capture", app },
+        )
+      } catch (observeError) {
+        const observedFailure = this.mapPreflightOrActFailure(observeError)
+        return { kind: "error", code: observedFailure.code, message: observedFailure.message }
+      }
+      if (!refreshed.observation) {
+        return { kind: "error", code: "stale_snapshot", message: refreshed.text }
+      }
+      const newTarget = record.target?.helperTarget
+      if (
+        !newTarget ||
+        newTarget.pid !== previousTarget.pid ||
+        newTarget.processStartIdentity !== previousTarget.processStartIdentity ||
+        newTarget.windowId !== previousTarget.windowId
+      ) {
+        return {
+          kind: "mismatch",
+          message: "The target window or app changed while waiting for approval.",
+        }
+      }
+      const newSnapshotID = refreshed.observation.snapshotId
+      try {
+        fresh = await this.callHelper<HelperPreflight>("preflight", {
+          lease: sessionID,
+          snapshotID: newSnapshotID,
+          action,
+        })
+      } catch (retryError) {
+        const retryFailure = this.mapPreflightOrActFailure(retryError)
+        return { kind: "error", code: retryFailure.code, message: retryFailure.message }
+      }
+      if (!this.preflightsMatchForApproval(approved, fresh)) {
+        return {
+          kind: "mismatch",
+          preflight: fresh,
+          snapshotID: newSnapshotID,
+          message: "The target changed while waiting for approval.",
+        }
+      }
+      return { kind: "match", preflight: fresh, snapshotID: newSnapshotID }
+    }
+    if (!this.preflightsMatchForApproval(approved, fresh)) {
+      return {
+        kind: "mismatch",
+        preflight: fresh,
+        snapshotID,
+        message: "The target changed while waiting for approval.",
+      }
+    }
+    return { kind: "match", preflight: fresh, snapshotID }
+  }
+
   async act(sessionID: string, input: ActInput, signal?: AbortSignal): Promise<ToolOutcome> {
     const record = this.ensureRecord(sessionID)
     this.ensureReady(record)
@@ -1316,8 +1451,10 @@ export class ComputerEngine {
         continue
       }
 
-      let retries = 0
+      let staleRetries = 0
       let executed = false
+      let prefetched: { preflight: HelperPreflight; snapshotID: string } | undefined
+      let confirmGranted: { preflight: HelperPreflight } | undefined
       actionAttempts: while (!executed) {
         const attemptStop = preActionStop()
         if (attemptStop) {
@@ -1327,42 +1464,48 @@ export class ComputerEngine {
         }
 
         let preflight: HelperPreflight
-        try {
-          preflight = await this.callHelper<HelperPreflight>("preflight", {
-            lease: sessionID,
-            snapshotID,
-            action,
-          })
-        } catch (error) {
-          const failure = this.mapPreflightOrActFailure(error)
-          const isUnavailable = failure.code === "helper_unavailable"
-          const text = isUnavailable
-            ? `Helper is unavailable: ${failure.message}`
-            : `Could not preflight action ${index + 1}: ${failure.message}`
-          lines.push(`✗ action ${index + 1} failed: ${this.actionSummary(action)} — ${text}`)
-          record.error = text
-          this.addActivity(record, {
-            kind: "act",
-            summary: `Action ${index + 1} failed: ${text}`,
-            appName: app.name,
-            status: "error",
-          })
-          await this.safeAudit({
-            ...this.auditBase(record),
-            type: action.type,
-            summary: this.actionSummary(action, undefined, true),
-            outcome: "error",
-            errorCode: failure.code,
-            ...(this.actionTextChars(action) !== undefined ? { chars: this.actionTextChars(action) } : {}),
-          })
-          stop = {
-            kind: "error",
-            reason: "previous action failed",
-            text,
-            skipCapture: isUnavailable,
+        if (prefetched) {
+          preflight = prefetched.preflight
+          snapshotID = prefetched.snapshotID
+          prefetched = undefined
+        } else {
+          try {
+            preflight = await this.callHelper<HelperPreflight>("preflight", {
+              lease: sessionID,
+              snapshotID,
+              action,
+            })
+          } catch (error) {
+            const failure = this.mapPreflightOrActFailure(error)
+            const isUnavailable = failure.code === "helper_unavailable"
+            const text = isUnavailable
+              ? `Helper is unavailable: ${failure.message}`
+              : `Could not preflight action ${index + 1}: ${failure.message}`
+            lines.push(`✗ action ${index + 1} failed: ${this.actionSummary(action)} — ${text}`)
+            record.error = text
+            this.addActivity(record, {
+              kind: "act",
+              summary: `Action ${index + 1} failed: ${text}`,
+              appName: app.name,
+              status: "error",
+            })
+            await this.safeAudit({
+              ...this.auditBase(record),
+              type: action.type,
+              summary: this.actionSummary(action, undefined, true),
+              outcome: "error",
+              errorCode: failure.code,
+              ...(this.actionTextChars(action) !== undefined ? { chars: this.actionTextChars(action) } : {}),
+            })
+            stop = {
+              kind: "error",
+              reason: "previous action failed",
+              text,
+              skipCapture: isUnavailable,
+            }
+            markNotRun(index + 1, "previous action failed")
+            break actionLoop
           }
-          markNotRun(index + 1, "previous action failed")
-          break actionLoop
         }
 
         const settingsNow = this.deps.settings.get()
@@ -1378,8 +1521,6 @@ export class ComputerEngine {
         const maskedSummary = this.actionSummary(action, preflight, true)
         const sensitive = this.isSensitiveAction(action, preflight, verdict)
         const visibleSummary = this.actionSummary(action, preflight, sensitive)
-        const refLabel = preflight.targets[0]?.label ?? preflight.focus?.label
-        void refLabel
 
         if (verdict.level === "handoff") {
           record.phase = "handoff"
@@ -1437,63 +1578,70 @@ export class ComputerEngine {
         }
 
         if (verdict.level === "confirm") {
-          const req: ApprovalRequest = {
-            sessionID,
-            kind: "action",
-            app: { bundleId: app.bundleId, name: app.name },
-            title: verdict.label,
-            summary: `Allow ${visibleSummary}?`,
-            detail: `${verdict.reason} (${app.name} — ${preflight.windowTitle || "window"})`,
-            risk: { label: verdict.label, reason: verdict.reason },
-            canAlwaysAllow: false,
-            decisions: ["allow-once", "deny"],
-          }
-          const outcome = await this.awaitApproval(record, req, waitSignal, `Waiting for approval: ${maskedSummary}`)
-          if (outcome.decision !== "cancelled") {
-            await this.safeAudit({
-              ...this.auditBase(record, preflight),
-              type: "approval",
-              summary: maskedSummary,
-              decision: outcome.decision,
-              outcome: outcome.decision === "deny" ? "denied" : "allowed",
-            })
-            if (outcome.decision === "deny") {
-              record.phase = this.idlePhase(record)
+          const alreadyGranted =
+            confirmGranted !== undefined &&
+            this.preflightsMatchForApproval(confirmGranted.preflight, preflight)
+          if (!alreadyGranted) {
+            confirmGranted = undefined
+            const req: ApprovalRequest = {
+              sessionID,
+              kind: "action",
+              app: { bundleId: app.bundleId, name: app.name },
+              title: verdict.label,
+              summary: `Allow ${visibleSummary}?`,
+              detail: `${verdict.reason} (${app.name} — ${preflight.windowTitle || "window"})`,
+              risk: { label: verdict.label, reason: verdict.reason },
+              canAlwaysAllow: false,
+              decisions: ["allow-once", "deny"],
+            }
+            const outcome = await this.awaitApproval(record, req, waitSignal, `Waiting for approval: ${maskedSummary}`)
+            if (outcome.decision !== "cancelled") {
+              await this.safeAudit({
+                ...this.auditBase(record, preflight),
+                type: "approval",
+                summary: maskedSummary,
+                decision: outcome.decision,
+                outcome: outcome.decision === "deny" ? "denied" : "allowed",
+              })
+              if (outcome.decision === "deny") {
+                record.phase = this.idlePhase(record)
+                this.addActivity(record, {
+                  kind: "approval",
+                  summary: `Denied: ${maskedSummary}`,
+                  appName: app.name,
+                  status: "denied",
+                })
+                lines.push(`✋ Approval denied for action ${index + 1}.`)
+                stop = { kind: "denied", reason: "user denied", text: "The action was denied by the user." }
+                markNotRun(index, "user denied")
+                this.emitState(sessionID)
+                break actionLoop
+              }
+              confirmGranted = { preflight }
               this.addActivity(record, {
                 kind: "approval",
-                summary: `Denied: ${maskedSummary}`,
+                summary: `Approved: ${maskedSummary}`,
                 appName: app.name,
-                status: "denied",
+                status: "ok",
               })
-              lines.push(`✋ Approval denied for action ${index + 1}.`)
-              stop = { kind: "denied", reason: "user denied", text: "The action was denied by the user." }
-              markNotRun(index, "user denied")
+              record.phase = "acting"
+              this.emitState(sessionID)
+            } else {
+              await this.safeAudit({
+                ...this.auditBase(record, preflight),
+                type: "approval",
+                summary: maskedSummary,
+                decision: `cancelled:${outcome.reason}`,
+                outcome: "cancelled",
+              })
+              const cancelStop = this.approvalCancelStop(outcome.reason)
+              stop = cancelStop
+              markNotRun(index, cancelStop.reason)
+              const phase = this.idlePhase(record)
+              record.phase = phase
               this.emitState(sessionID)
               break actionLoop
             }
-            this.addActivity(record, {
-              kind: "approval",
-              summary: `Approved: ${maskedSummary}`,
-              appName: app.name,
-              status: "ok",
-            })
-            record.phase = "acting"
-            this.emitState(sessionID)
-          } else {
-            await this.safeAudit({
-              ...this.auditBase(record, preflight),
-              type: "approval",
-              summary: maskedSummary,
-              decision: `cancelled:${outcome.reason}`,
-              outcome: "cancelled",
-            })
-            const cancelStop = this.approvalCancelStop(outcome.reason)
-            stop = cancelStop
-            markNotRun(index, cancelStop.reason)
-            const phase = this.idlePhase(record)
-            record.phase = phase
-            this.emitState(sessionID)
-            break actionLoop
           }
         }
 
@@ -1510,31 +1658,67 @@ export class ComputerEngine {
         } catch (error) {
           this.noteHelperError(error)
           const failure = this.mapPreflightOrActFailure(error)
-          if (failure.code === "stale_preflight" || failure.code === "target_changed") {
-            if (retries < 1) {
-              retries += 1
+          const isStale =
+            failure.code === "stale_preflight" ||
+            failure.code === "target_changed" ||
+            (failure.code === "stale_snapshot" && confirmGranted !== undefined)
+          if (isStale) {
+            if (staleRetries >= 1) {
+              const text = `Action ${index + 1} could not be completed because the target kept changing: ${failure.message}`
+              lines.push(`✗ action ${index + 1} failed: ${maskedSummary} — ${text}`)
+              record.error = text
               await this.safeAudit({
                 ...this.auditBase(record, preflight),
                 type: action.type,
                 summary: maskedSummary,
-                outcome: "retry",
+                outcome: "error",
                 errorCode: failure.code,
               })
-              continue actionAttempts
+              stop = { kind: "error", reason: "target changed", text }
+              markNotRun(index + 1, "previous action failed")
+              break actionLoop
             }
-            const text = `Action ${index + 1} could not be completed because the target kept changing: ${failure.message}`
-            lines.push(`✗ action ${index + 1} failed: ${maskedSummary} — ${text}`)
-            record.error = text
+            staleRetries += 1
             await this.safeAudit({
               ...this.auditBase(record, preflight),
               type: action.type,
               summary: maskedSummary,
-              outcome: "error",
+              outcome: "retry",
               errorCode: failure.code,
             })
-            stop = { kind: "error", reason: "target changed", text }
-            markNotRun(index + 1, "previous action failed")
-            break actionLoop
+            if (confirmGranted) {
+              const refreshed = await this.refreshApprovedPreflight(
+                record,
+                sessionID,
+                snapshotID,
+                action,
+                confirmGranted.preflight,
+                app,
+              )
+              if (refreshed.kind === "match") {
+                prefetched = { preflight: refreshed.preflight, snapshotID: refreshed.snapshotID }
+                continue actionAttempts
+              }
+              if (refreshed.kind === "mismatch" && refreshed.preflight && refreshed.snapshotID) {
+                confirmGranted = undefined
+                prefetched = { preflight: refreshed.preflight, snapshotID: refreshed.snapshotID }
+                continue actionAttempts
+              }
+              const text = `Action ${index + 1} could not be completed: ${refreshed.message}`
+              lines.push(`✗ action ${index + 1} failed: ${maskedSummary} — ${text}`)
+              record.error = text
+              await this.safeAudit({
+                ...this.auditBase(record, preflight),
+                type: action.type,
+                summary: maskedSummary,
+                outcome: "error",
+                errorCode: refreshed.kind === "error" ? refreshed.code : "target_changed",
+              })
+              stop = { kind: "error", reason: "target changed", text }
+              markNotRun(index + 1, "previous action failed")
+              break actionLoop
+            }
+            continue actionAttempts
           }
 
           if (failure.code === "background_unsupported" || failure.code === "foreground_required") {
@@ -1560,37 +1744,61 @@ export class ComputerEngine {
               break actionLoop
             }
 
-            const fgReq: ApprovalRequest = {
-              sessionID,
-              kind: "foreground",
-              app: { bundleId: app.bundleId, name: app.name },
-              title: `Use foreground input in ${app.name}?`,
-              summary: `The real mouse and keyboard will be used and ${app.name} will come to the front for this one action.`,
-              detail: `Action: ${visibleSummary}`,
-              canAlwaysAllow: false,
-              decisions: ["allow-once", "deny"],
-            }
-            const fgOutcome = await this.awaitApproval(
-              record,
-              fgReq,
-              waitSignal,
-              `Waiting for foreground approval: ${maskedSummary}`,
-            )
-            if (fgOutcome.decision !== "cancelled") {
-              await this.safeAudit({
-                ...this.auditBase(record, preflight),
-                type: "foreground",
-                summary: maskedSummary,
-                decision: fgOutcome.decision,
-                outcome: fgOutcome.decision === "deny" ? "denied" : "allowed",
-              })
-              if (fgOutcome.decision === "deny") {
-                record.phase = this.idlePhase(record)
-                lines.push(`✋ Foreground approval denied for action ${index + 1}.`)
-                stop = { kind: "foreground-denied", reason: "foreground input denied", text: "Foreground input was denied by the user." }
-                markNotRun(index, "foreground input denied")
-                this.emitState(sessionID)
-                break actionLoop
+            let fgGranted: HelperPreflight | undefined
+            let fgRetries = 0
+            foregroundFlow: while (!actResult) {
+              if (!fgGranted) {
+                const fgReq: ApprovalRequest = {
+                  sessionID,
+                  kind: "foreground",
+                  app: { bundleId: app.bundleId, name: app.name },
+                  title: `Use foreground input in ${app.name}?`,
+                  summary: `The real mouse and keyboard will be used and ${app.name} will come to the front for this one action.`,
+                  detail: `Action: ${visibleSummary}`,
+                  canAlwaysAllow: false,
+                  decisions: ["allow-once", "deny"],
+                }
+                const fgOutcome = await this.awaitApproval(
+                  record,
+                  fgReq,
+                  waitSignal,
+                  `Waiting for foreground approval: ${maskedSummary}`,
+                )
+                if (fgOutcome.decision === "cancelled") {
+                  await this.safeAudit({
+                    ...this.auditBase(record, preflight),
+                    type: "foreground",
+                    summary: maskedSummary,
+                    decision: `cancelled:${fgOutcome.reason}`,
+                    outcome: "cancelled",
+                  })
+                  const cancelStop = this.approvalCancelStop(fgOutcome.reason)
+                  stop = cancelStop
+                  markNotRun(index, cancelStop.reason)
+                  record.phase = this.idlePhase(record)
+                  this.emitState(sessionID)
+                  break actionLoop
+                }
+                await this.safeAudit({
+                  ...this.auditBase(record, preflight),
+                  type: "foreground",
+                  summary: maskedSummary,
+                  decision: fgOutcome.decision,
+                  outcome: fgOutcome.decision === "deny" ? "denied" : "allowed",
+                })
+                if (fgOutcome.decision === "deny") {
+                  record.phase = this.idlePhase(record)
+                  lines.push(`✋ Foreground approval denied for action ${index + 1}.`)
+                  stop = {
+                    kind: "foreground-denied",
+                    reason: "foreground input denied",
+                    text: "Foreground input was denied by the user.",
+                  }
+                  markNotRun(index, "foreground input denied")
+                  this.emitState(sessionID)
+                  break actionLoop
+                }
+                fgGranted = preflight
               }
               try {
                 actResult = await this.deps.helper.request<HelperActResult>("act", {
@@ -1605,6 +1813,49 @@ export class ComputerEngine {
               } catch (fgError) {
                 this.noteHelperError(fgError)
                 const fgFailure = this.mapPreflightOrActFailure(fgError)
+                const fgStale =
+                  fgFailure.code === "stale_preflight" ||
+                  fgFailure.code === "target_changed" ||
+                  fgFailure.code === "stale_snapshot"
+                if (fgStale && fgRetries < 1) {
+                  fgRetries += 1
+                  await this.safeAudit({
+                    ...this.auditBase(record, preflight),
+                    type: "foreground",
+                    summary: maskedSummary,
+                    outcome: "retry",
+                    errorCode: fgFailure.code,
+                  })
+                  const refreshed = await this.refreshApprovedPreflight(
+                    record,
+                    sessionID,
+                    snapshotID,
+                    action,
+                    fgGranted ?? preflight,
+                    app,
+                  )
+                  if (refreshed.kind === "match") {
+                    preflight = refreshed.preflight
+                    snapshotID = refreshed.snapshotID
+                    continue foregroundFlow
+                  }
+                  const text =
+                    refreshed.kind === "mismatch"
+                      ? `Foreground action ${index + 1} stopped: ${refreshed.message}`
+                      : `Foreground action ${index + 1} failed: ${refreshed.message}`
+                  lines.push(`✗ action ${index + 1} failed: ${maskedSummary} — ${text}`)
+                  record.error = text
+                  await this.safeAudit({
+                    ...this.auditBase(record, preflight),
+                    type: "foreground",
+                    summary: maskedSummary,
+                    outcome: "error",
+                    errorCode: refreshed.kind === "error" ? refreshed.code : "target_changed",
+                  })
+                  stop = { kind: "error", reason: "foreground action failed", text }
+                  markNotRun(index + 1, "previous action failed")
+                  break actionLoop
+                }
                 const text = `Foreground action ${index + 1} failed: ${fgFailure.message}`
                 lines.push(`✗ action ${index + 1} failed: ${maskedSummary} — ${text}`)
                 record.error = text
@@ -1619,21 +1870,8 @@ export class ComputerEngine {
                 markNotRun(index + 1, "previous action failed")
                 break actionLoop
               }
-            } else {
-              await this.safeAudit({
-                ...this.auditBase(record, preflight),
-                type: "foreground",
-                summary: maskedSummary,
-                decision: `cancelled:${fgOutcome.reason}`,
-                outcome: "cancelled",
-              })
-              const cancelStop = this.approvalCancelStop(fgOutcome.reason)
-              stop = cancelStop
-              markNotRun(index, cancelStop.reason)
-              record.phase = this.idlePhase(record)
-              this.emitState(sessionID)
-              break actionLoop
             }
+            if (!actResult) break actionLoop
           } else {
             const isUnavailable = failure.code === "helper_unavailable"
             const text = isUnavailable
@@ -1692,7 +1930,7 @@ export class ComputerEngine {
             status: unverified ? "unverified" : "ok",
           })
           executed = true
-          record.phase = this.idlePhase(record)
+          record.phase = "acting"
           this.emitState(sessionID)
           if (unverified) {
             stop = {
@@ -1758,12 +1996,7 @@ export class ComputerEngine {
     }
 
     if (stop && stop.kind !== "handoff-done" && stop.kind !== "completed") {
-      const stopText =
-        stop.kind === "unverified" || stop.kind === "handoff-cancelled" || stop.kind === "denied"
-          ? stop.text
-          : stop.text
       record.error = stop.kind === "error" || stop.kind === "foreground-disabled" ? stop.text : record.error
-      void stopText
     }
     if (!stop) {
       stop = { kind: "completed", reason: "completed", text: `Completed ${actions.length} action(s).` }
@@ -1897,6 +2130,24 @@ export class ComputerEngine {
       return { error: "No target yet. Ask the agent to open or observe an app." }
     }
     const target = this.sessionTarget(record)
+    const settings = this.deps.settings.get()
+    if (!settings.enabled) {
+      return {
+        error: "Computer use is disabled in Settings.",
+        ...(target ? { target } : {}),
+      }
+    }
+    const decision = resolveAppAccess({
+      bundleId: record.target.app.bundleId,
+      settings,
+      grant: this.grants.get(sessionID, record.target.app.bundleId),
+    })
+    if (decision.kind !== "allow") {
+      return {
+        error: `Access to ${record.target.app.name} (${record.target.app.bundleId}) is not allowed.`,
+        ...(target ? { target } : {}),
+      }
+    }
     try {
       const params: Record<string, unknown> = { lease: sessionID }
       if (maxWidth !== undefined) params.maxWidth = maxWidth
@@ -1920,7 +2171,7 @@ export class ComputerEngine {
     }
   }
 
-  async refreshHelper(): Promise<HelperStatus> {
+  private async refreshHelperStatus(): Promise<HelperStatus> {
     try {
       const ping = await this.deps.helper.request<HelperPing>("ping")
       this.helperStatus = {
@@ -1938,6 +2189,10 @@ export class ComputerEngine {
     }
     for (const sessionID of this.records.keys()) this.emitState(sessionID)
     return { ...this.helperStatus, permissions: { ...this.helperStatus.permissions } }
+  }
+
+  async refreshHelper(): Promise<HelperStatus> {
+    return this.refreshHelperStatus()
   }
 
   private async updatePermissionsFromHelper(method: string, params?: Record<string, unknown>): Promise<HelperPermissions> {
@@ -1974,7 +2229,17 @@ export class ComputerEngine {
     this.ensureRecord(sessionID)
     const pending = this.approvals.pending(sessionID)
     if (!pending || pending.id !== approvalID) return this.state(sessionID)
-    const resolved = this.approvals.resolve(approvalID, decision)
+    let effective = decision
+    if (pending.decisions && pending.decisions.length > 0 && !pending.decisions.includes(effective)) {
+      // Restricted apps never offer allow-always; downgrade it to a session allow instead of
+      // letting an unsupported decision resolve an action/foreground confirmation.
+      if (effective === "allow-always" && pending.decisions.includes("allow-session")) {
+        effective = "allow-session"
+      } else {
+        return this.state(sessionID)
+      }
+    }
+    const resolved = this.approvals.resolve(approvalID, effective)
     if (!resolved) return this.state(sessionID)
     await this.flushMicrotasks()
     return this.state(sessionID)

@@ -247,14 +247,22 @@ enum ActionService {
 
         case "type":
             let text = action.text ?? ""
+            let hasRef = !(action.ref ?? "").isEmpty
             if let element = fresh.primaryElement {
-                if let ref = action.ref, !ref.isEmpty {
-                    _ = AXReader.setBoolAttribute(element, kAXFocusedAttribute, true)
-                }
                 let role = AXReader.stringAttribute(element, kAXRoleAttribute) ?? ""
                 let subrole = AXReader.stringAttribute(element, kAXSubroleAttribute)
-                if PreflightService.isTextInputRole(role, subrole: subrole),
-                   AXReader.isAttributeSettable(element, kAXValueAttribute) {
+                let isTextInput = PreflightService.isTextInputRole(role, subrole: subrole)
+                if hasRef, !isTextInput {
+                    throw RPCError(
+                        code: "invalid_request",
+                        message: "The referenced element is not a text field; click the field or omit ref to type into the focused field",
+                        details: ["hint": .string("click the field or omit ref")]
+                    )
+                }
+                if hasRef {
+                    _ = AXReader.setBoolAttribute(element, kAXFocusedAttribute, true)
+                }
+                if isTextInput, AXReader.isAttributeSettable(element, kAXValueAttribute) {
                     let current = AXReader.stringAttribute(element, kAXValueAttribute) ?? ""
                     let next = (action.clear == true) ? text : current + text
                     let set = AXReader.setStringValue(element, kAXValueAttribute, next)
@@ -263,6 +271,11 @@ enum ActionService {
                         return DispatchOutcome(unverified: readback != next)
                     }
                 }
+            } else if hasRef {
+                throw RPCError(
+                    code: "invalid_request",
+                    message: "The referenced text field is not available; observe again"
+                )
             }
             try Foreground.typeUnicode(text, clear: action.clear == true, delivery: delivery)
             return DispatchOutcome(unverified: true)

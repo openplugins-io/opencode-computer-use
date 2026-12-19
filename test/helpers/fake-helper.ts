@@ -204,9 +204,27 @@ export class FakeHelper implements HelperPort {
     if (!value || value === "Missing") {
       throw new HelperError("app_not_found", `Could not resolve app: ${spec}`)
     }
-    if (value === "TextEdit" || value === "com.apple.TextEdit") return { ...TEXTEDIT }
-    if (value === "System Settings" || value === "com.apple.systempreferences") return { ...SYSTEM_SETTINGS }
-    if (value === "Terminal" || value === "com.apple.Terminal") {
+    if (
+      value === "TextEdit" ||
+      value === "com.apple.TextEdit" ||
+      value === TEXTEDIT.appPath ||
+      value.endsWith("/TextEdit.app")
+    ) {
+      return { ...TEXTEDIT }
+    }
+    if (
+      value === "System Settings" ||
+      value === "com.apple.systempreferences" ||
+      value === SYSTEM_SETTINGS.appPath ||
+      value.endsWith("/System Settings.app")
+    ) {
+      return { ...SYSTEM_SETTINGS }
+    }
+    if (
+      value === "Terminal" ||
+      value === "com.apple.Terminal" ||
+      value.endsWith("/Terminal.app")
+    ) {
       return {
         bundleId: "com.apple.Terminal",
         name: "Terminal",
@@ -214,6 +232,19 @@ export class FakeHelper implements HelperPort {
         pid: 300,
         processStartIdentity: "300:1",
         appPath: "/System/Applications/Utilities/Terminal.app",
+      }
+    }
+    if (value.startsWith("/") || value.startsWith("~") || value.toLowerCase().endsWith(".app")) {
+      const base = value.split("/").filter(Boolean).pop()?.replace(/\.app$/i, "") || "App"
+      const cleaned = base.replace(/[-_]+/g, " ")
+      const name = cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
+      return {
+        bundleId: `com.example.${base.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        name,
+        running: true,
+        pid: 100,
+        processStartIdentity: "100:1",
+        appPath: value,
       }
     }
     const bundleId = value.includes(".") ? value : `com.example.${value.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`

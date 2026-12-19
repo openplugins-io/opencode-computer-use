@@ -303,6 +303,7 @@ function canPollFrames(env, entry) {
     !entry.closed &&
     entry.active &&
     entry.state &&
+    entry.state.enabled !== false &&
     entry.state.target
   )
 }
@@ -1067,11 +1068,8 @@ function buildPendingCard(env, entry, pending) {
   const detail = pendingDetail(pending)
 
   const copy = []
-  if (kind === "app-access") {
-    copy.push(
-      "OpenCode can read screen content and act in this app until the session ends or you revoke access in Settings.",
-    )
-  } else if (isForeground) {
+  // App-access detail already explains the session scope and revocation path.
+  if (isForeground) {
     copy.push(
       "Foreground input uses the real mouse and keyboard and brings the app to the front for this one action.",
     )

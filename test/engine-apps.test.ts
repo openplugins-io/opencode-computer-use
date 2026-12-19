@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { EngineError } from "../src/errors"
 import { HelperError } from "../src/helper-protocol"
-import { makePing, makeObservation, TEXTEDIT } from "./helpers/fake-helper"
+import { makePing, makeObservation, makeTarget, TEXTEDIT } from "./helpers/fake-helper"
 import {
   cleanupHarnesses,
   makeHarness,
@@ -62,7 +62,7 @@ describe("ComputerEngine app access and status", () => {
     const pending = await waitForPending(h.engine, "s1", "app-access")
 
     expect(h.helper.callsFor("app.resolve")).toEqual([{ app: "TextEdit" }])
-    expect(h.helper.calls.map((call) => call.method)).toEqual(["app.resolve"])
+    expect(h.helper.calls.map((call) => call.method)).toEqual(["app.resolve", "ping"])
     expect(h.helper.callsFor("app.open")).toHaveLength(0)
     expect(h.helper.callsFor("observe")).toHaveLength(0)
     expect(h.engine.state("s1").phase).toBe("waiting-approval")
@@ -89,7 +89,7 @@ describe("ComputerEngine app access and status", () => {
     ])
     expect(outcome.observation?.target.windowId).toBe(501)
     expect(h.helper.callsFor("app.open")).toEqual([
-      { lease: "s1", app: "com.apple.TextEdit" },
+      { lease: "s1", app: TEXTEDIT.appPath },
     ])
     expect(h.helper.callsFor("observe")).toHaveLength(1)
     expect(h.helper.callsFor("observe")[0]).toMatchObject({
@@ -274,7 +274,6 @@ describe("ComputerEngine app access and status", () => {
         tree: "full",
         screenshot: false,
         maxElements: 10,
-        window: "501",
       },
     ])
 
@@ -301,9 +300,106 @@ describe("ComputerEngine app access and status", () => {
     })
   })
 
+  it("marks the helper ready after a successful tool call without an explicit status refresh", async () => {
+    const h = await makeHarness()
+    expect(h.engine.state("s1").helper.ready).toBe(false)
+    await openApproved(h.engine, "s1", "TextEdit")
+    expect(h.engine.state("s1").helper).toMatchObject({
+      ready: true,
+      version: "0.1.0",
+      permissions: { accessibility: true, screenRecording: true },
+    })
+    expect(h.helper.callsFor("ping")).toHaveLength(1)
+  })
+
+  it("recovers when the observed window is replaced by observing again without a pinned window", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 100 })
+    await openApproved(h.engine, "s1", "TextEdit")
+    expect(h.engine.state("s1").target?.windowId).toBe(501)
+    h.helper.clearCalls()
+    h.helper.on("observe", (params) => {
+      if (params.window === "501") {
+        throw new HelperError("window_not_found", "No on-screen window 501 for TextEdit")
+      }
+      return makeObservation({
+        target: makeTarget({ windowId: 502, title: "Replacement" }),
+      })
+    })
+
+    const observed = await h.engine.observe("s1", {})
+    expect(observed.text).toContain("TextEdit — Replacement")
+    expect(h.helper.callsFor("observe").at(-1)).not.toHaveProperty("window")
+    expect(h.engine.state("s1").target?.windowId).toBe(502)
+
+    const again = await h.engine.observe("s1", {})
+    expect(again.text).toContain("TextEdit — Replacement")
+    expect(h.helper.callsFor("observe")).toHaveLength(2)
+    expect(h.engine.state("s1").target?.windowId).toBe(502)
+  })
+
+  it("opens apps by resolved bundle path so unindexed .app bundles still resolve", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 100 })
+    h.helper.on("app.resolve", () => ({
+      bundleId: "com.example.Unindexed",
+      name: "Unindexed",
+      running: false,
+      appPath: "/tmp/Unindexed.app",
+    }))
+    h.helper.on("app.open", (params, helper) => {
+      const target = {
+        pid: 700,
+        processStartIdentity: "700:1",
+        bundleId: "com.example.Unindexed",
+        appName: "Unindexed",
+        windowId: 777,
+        windowTitle: "Doc",
+        windowBounds: { x: 0, y: 0, width: 800, height: 600 },
+        scale: 2,
+      }
+      helper.leases.set(params.lease, target)
+      return target
+    })
+    h.helper.on("observe", () =>
+      makeObservation({
+        target: makeTarget({
+          bundleId: "com.example.Unindexed",
+          appName: "Unindexed",
+          pid: 700,
+          processStartIdentity: "700:1",
+          windowId: 777,
+          title: "Doc",
+        }),
+      }),
+    )
+
+    const promise = h.engine.open("s1", { app: "/tmp/Unindexed.app" })
+    const pending = await waitForPending(h.engine, "s1", "app-access")
+    expect(h.helper.callsFor("app.open")).toHaveLength(0)
+    await h.engine.approvalReply("s1", pending.id, "allow-session")
+    const outcome = await promise
+    expect(h.helper.callsFor("app.open")).toEqual([
+      { lease: "s1", app: "/tmp/Unindexed.app" },
+    ])
+    expect(outcome.text).toContain("Unindexed — Doc")
+  })
+
+  it("does not resurrect a deleted session record when state or refreshHelper runs", async () => {
+    const h = await makeHarness()
+    await openApproved(h.engine, "s1", "TextEdit")
+    await h.engine.onSessionDeleted("s1")
+    const events: string[] = []
+    h.engine.onStateChange = (sessionID, state) => events.push(`${sessionID}:${state.phase}`)
+
+    const state = h.engine.state("s1")
+    expect(state).toMatchObject({ phase: "idle", activity: [] })
+    expect(state.target).toBeUndefined()
+    await h.engine.refreshHelper()
+    expect(events).toEqual([])
+  })
+
   it("refreshes helper status and delegates permission methods", async () => {
     const h = await makeHarness()
-    h.engine.state("s1")
+    await h.engine.approvalReply("s1", "missing", "deny")
     const changes: string[] = []
     h.engine.onStateChange = (_sessionID, state) => changes.push(`${state.phase}:${state.helper.ready}`)
 

@@ -617,6 +617,45 @@ describe("ComputerEngine frame, settings, activity, and disposal", () => {
     expect(h.helper.callsFor("observe")).toHaveLength(0)
   })
 
+  it("stops serving frames when computer use is disabled", async () => {
+    const h = await makeHarness()
+    await setupTarget(h)
+    h.helper.clearCalls()
+    await h.settings.update({ enabled: false })
+    const frame = await h.engine.frame("s1")
+    expect(frame.jpeg).toBeUndefined()
+    expect(frame.error).toContain("disabled")
+    expect(frame.target?.bundleId).toBe("com.apple.TextEdit")
+    expect(h.helper.callsFor("frame")).toHaveLength(0)
+  })
+
+  it("stops serving frames after app access is denied or the session grant is revoked", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 100 })
+    await openApproved(h.engine, "s1", "TextEdit")
+    h.helper.clearCalls()
+
+    await h.settings.setAppPolicy("com.apple.TextEdit", "TextEdit", "deny")
+    await h.engine.onAppPolicyChanged("com.apple.TextEdit")
+    const denied = await h.engine.frame("s1")
+    expect(denied.jpeg).toBeUndefined()
+    expect(denied.error).toContain("not allowed")
+    expect(h.helper.callsFor("frame")).toHaveLength(0)
+
+    await h.settings.setAppPolicy("com.apple.TextEdit", "TextEdit", "ask")
+    await h.engine.onAppPolicyChanged("com.apple.TextEdit")
+    const revoked = await h.engine.frame("s1")
+    expect(revoked.jpeg).toBeUndefined()
+    expect(revoked.error).toContain("not allowed")
+    expect(h.helper.callsFor("frame")).toHaveLength(0)
+
+    await h.settings.setAppPolicy("com.apple.TextEdit", "TextEdit", "allow")
+    await h.engine.onAppPolicyChanged("com.apple.TextEdit")
+    const allowed = await h.engine.frame("s1")
+    expect(allowed.error).toBeUndefined()
+    expect(allowed.jpeg).toBeTruthy()
+    expect(h.helper.callsFor("frame")).toHaveLength(1)
+  })
+
   it("updates pane settings, reconfigures the overlay on toggle, and emits state and activity", async () => {
     const h = await makeHarness()
     const stateEvents: Array<{

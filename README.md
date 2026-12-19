@@ -89,7 +89,7 @@ The tool schema is flat; `action` is required and unknown properties are rejecte
 
 - `click`: `ref` **or** `x`,`y`; optional `button` (`left`/`right`/`middle`), `count` (`1..3`, default `1`), `modifiers` (`cmd`, `shift`, `alt`, `ctrl`; unique).
 - `set_value`: `ref`, `text` (sets a settable Accessibility value).
-- `type`: `text`; optional `ref` (focus that element first), `clear` (replace existing text).
+- `type`: `text`; optional `ref` (must reference a text field; non-text refs are rejected instead of typing into the focused control), `clear` (replace existing text).
 - `keypress`: `keys` (`1..6` key names, e.g. `["cmd","k"]`, `["return"]`), optional `count` (`1..20`).
 - `scroll`: `direction` (`up`/`down`/`left`/`right`), optional `amount` (`1..20`, default `1`), optional `ref` or `x`,`y`.
 - `drag`: `from`, `to` (each `ref` or `x`,`y`), optional `durationMs` (`100..5000`).
@@ -122,6 +122,8 @@ Limits:
   - **Confirm** for destructive, sending/sharing, money/commerce, and access/security/installation actions; every mutation in restricted apps; `confirmAllActions`; unidentified coordinate targets; sensitive-field typing; `Cmd+Q`; `Return` on a consequential focused control.
   - Non-mutating `move` and `wait` are allowed once the app is allowed.
 - **Foreground fallback**: off by default. When background input is unavailable (`background_unsupported` / `foreground_required`) and `allowForeground` is enabled, a **separate Allow once approval** explains that the real mouse/keyboard will be used and the app will come to the front for that one action. Denying leaves the app untouched.
+- **Post-approval revalidation**: because snapshots live 120 s and preflights 30 s while approval waits can last longer, the engine re-preflights the live UI after an approval and compares the fresh descriptor/focus/window flags/title against what was approved. Matching targets execute with the fresh preflight ID without asking again; a changed target prompts again (or stops for foreground). Expired snapshots are refreshed once, pinned to the approved window.
+- **Serialization and gating**: helper operations for the same target app pid are serialized in FIFO order (different apps/leases remain concurrent); `frame` refuses to capture when computer use is disabled or the session's app access is not allowed.
 - **Handoff**: the action never runs automatically. **Done — resume** captures a fresh observation and stops the batch so the agent reviews it; **Cancel** stops the batch.
 - **Pause / Take over / Stop**: Pause cancels pending waits, invalidates snapshots, and blocks tool calls with `paused_by_user` until resumed. Take over aborts the current batch, cancels prompts, and blocks tool calls with `human_control` until the user returns control. An aborted OpenCode request cancels approvals/handoffs and stops the batch; already-run actions are reported truthfully and remaining actions are marked not run.
 - **Audit**: JSONL entries include timestamps, session/app/window, action type, masked summary, outcome, decision, and error code. Typed text is recorded only as a hidden summary with a character count; secure values and screenshots are never logged.
@@ -176,10 +178,10 @@ See [docs/verification.md](docs/verification.md) for recorded automated and Desk
 - Chromium/Electron and custom-drawn surfaces are best effort: Accessibility trees can be sparse or opaque, so coordinate actions, foreground fallback, or handoff may be required. Background drag returns `background_unsupported` and requires foreground fallback + approval.
 - Apps that do not create a standard window on launch (for example Finder with no open window, or TextEdit with no document) return `window_not_found` from `open`; open a document/window first.
 - Some background actions report `unverified` (for example foreground drag, and some key chords such as `cmd+a` in TextEdit); the engine tells the agent to observe before retrying.
-- If a user takes longer than the 30-second preflight lifetime before approving a confirmation, the live UI is preflighted again and the confirmation may reappear.
+- If a user takes longer than the 30-second preflight lifetime before approving a confirmation, the engine re-preflights after approval and runs the same approved target without re-asking; if the target actually changed (descriptor, focus, window flags/title, or window/app replacement), the confirmation reappears (or foreground stops) for safety.
 - TUI-only clients cannot display approval or handoff cards; tool calls wait until the approval timeout or request abort. Use Desktop for interactive approvals.
 - A single shared OpenCode service hosts one engine/helper connection across windows and plugin reloads; foreground actions change the real frontmost app/cursor for the session using them.
-- Helper status is refreshed by Recheck/status/tool use, not automatically on page load, so Settings can initially say Unavailable until Recheck is pressed.
+- The engine marks the helper ready after any successful helper call (not just status/Recheck). The Settings page itself still loads lazily and can show Unavailable until its Recheck button is pressed; an active session pane shows the refreshed status.
 - Google Chrome smoke was not exercised against a live browser profile during v0.1.0 verification; it remains best effort as above.
 
 ## License

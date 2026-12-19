@@ -8,11 +8,11 @@ Run from the repository checkout. All commands below were executed after the fin
 
 | Command | Result |
 | --- | --- |
-| `npm run test:native` | Pass — 44 Swift tests, 0 failures. |
-| `npm run check` | Pass — server `tsc --noEmit`, GUI `tsc --noEmit -p gui/tsconfig.json`, Vitest 199 passed / 25 skipped (3 live files skipped without `COMPUTER_USE_LIVE`). |
-| `node scripts/build-helper.mjs` | Pass — built `bin/ComputerUseHelper.app` (`d71b4945a057…`) signed with Apple Development identity; `codesign --verify --strict` valid. |
+| `npm run test:native` | Pass — 47 Swift tests, 0 failures (includes new `PidSerializerTests`). |
+| `npm run check` | Pass — server `tsc --noEmit`, GUI `tsc --noEmit -p gui/tsconfig.json`, Vitest 213 passed / 26 skipped (3 live files skipped without `COMPUTER_USE_LIVE`). |
+| `node scripts/build-helper.mjs` | Pass — rebuilt `bin/ComputerUseHelper.app` (`787480ec4968…`, helper service + core review fixes) signed with Apple Development identity; `codesign --verify --strict` valid. |
 | `node scripts/build-fixture.mjs` | Pass — built `bin/FixtureApp.app` and `bin/TestProbe`. |
-| `COMPUTER_USE_LIVE=1 npx vitest run test/live --testTimeout 60000` | Pass — 3 live files, 25 tests (observe 7, actions 11, full 7), ~10 s. |
+| `COMPUTER_USE_LIVE=1 npx vitest run test/live --testTimeout 60000` | Pass — 3 live files, 26 tests (observe 7, actions 12, full 7), ~10 s. |
 | Runtime constraint grep (`peekaboo`, `osascript`, `apple-?script`) in `src`, `gui`, `native`, `scripts`, `package.json` (excluding SwiftPM `.build`) | No matches. |
 | `gui/plugin.toml` capabilities | `["server-write"]` only. |
 | `gui/*.js` Node API check | No Node built-in imports or `process` usage. |
@@ -32,6 +32,23 @@ Uses temporary settings/audit paths, real `HelperClient` + `ensureHelperBuilt`, 
 Background invariants were sampled with `TestProbe` around `app.open`, `observe`, `act`, and `overlay.configure` using a guard wrapper. Because a physical mouse can move the real pointer during a CI-style live run, the guard distinguishes external ongoing motion (pointer keeps moving) from a helper-caused move (pointer lands and stays at a new location); frontmost app changes are always failures.
 
 Foreground fallback is not part of this live engine test: it requires real cursor/HID input and activation. It is covered by the live helper foreground drag test in `test/live/actions.live.test.ts`, fake-engine foreground tests, and the Desktop manual check below.
+
+The live engine test uses default settings (`showOverlay: true`), so the helper overlay can briefly draw its accent window border and “OpenCode” cursor tag above FixtureApp while the suite runs. This is a separate click-through floating panel (`OverlayPanel`, non-activating, `ignoresMouseEvents`), not transparency in the FixtureApp window.
+
+## Post-review fix pass
+
+A fresh-context whole-branch review found one critical and six important issues; all were fixed and covered by automated tests before finishing:
+
+- **Approval wait past preflight/snapshot TTL (critical):** after an action or foreground approval, the engine re-runs helper `preflight` on the live UI and compares descriptor/focus/window flags/title (ignoring ref/valueSummary, 2 px frame tolerance) against the approved preflight. Matching targets execute with the fresh preflight ID without re-asking; expired snapshots (>120 s) refresh once via a pinned capture observation. A changed target re-prompts (action flow) or stops (foreground flow). Integration tests simulate expired preflights (>30 s), expired snapshots (>120 s), target change, and foreground expiry.
+- **`type` with a non-text `ref`:** helper preflight and dispatch now reject non-text refs with `invalid_request` instead of typing into the focused control; covered in `actions.live.test.ts`.
+- **Per-pid FIFO serialization:** new `ComputerUseCore.PidSerializer` actor serializes `observe`/`preflight`/`act`/`frame`/`app.activate`/`release` per pid in FIFO order while different pids run concurrently; `PidSerializerTests` (3 tests) and a live two-lease overlapping-action test cover it. `ping` remains unblocked.
+- **Frame gating:** `engine.frame` refuses to call the helper when computer use is disabled or the app's access/grant is not `allow`; covered by engine tests (disabled, denied, revoked, re-allowed).
+- **Helper readiness and phase labels:** any successful helper call refreshes helper status via a direct ping; GUI `phaseLabel`/`phaseTone` let pending/handoff/paused/human/observing/acting/error phases win over the setup fallback, and error shows “Error” rather than “Needs setup”; covered in engine and GUI-state tests.
+- **Window replacement recovery:** user `observe` without an explicit window no longer pins the previous window ID (only internal final captures stay pinned), so a replaced window recovers; covered by an engine test that rejects `window: "501"` and returns a new window 502.
+- **Path-based open:** `engine.open` passes the resolved `.app` path to helper `app.open` so unindexed bundles launch; helper `.app` suffix detection is case-insensitive. Covered by an engine test and the live full-flow test.
+- **Additional small fixes:** non-inserting `state()` (deleted sessions are not resurrected), strict approval-decision validation against the pending request's offered decisions (restricted `allow-always` downgrades to `allow-session`), server-boundary key-chord validation shared by tool and engine, phase stays `acting` between batch actions, duplicate app-access card copy removed, `SettingsStore` mutations serialized, `focusTarget` activation verified, and dead code removed.
+
+Deferred minor items (documented, not changed): activity-feed cleanup of resolved waiting/running rows, header overflow menu/quick overlay toggle UI affordances, per-element AX messaging timeout and a truly hung-app test, `helper.log` file output (stderr is used), remaining Desktop smoke gaps (Stop, Chrome, Finder, restricted action, two-session smoke), and background drag remaining `background_unsupported` (documented limitation).
 
 ## Desktop manual verification (OpenCode Desktop 2.6.4)
 

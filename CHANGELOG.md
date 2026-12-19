@@ -14,3 +14,13 @@ First release.
 - Settings → Computer Use page with setup & permissions, running/saved app policies, Add app picker, control & safety switches, activity/audit display, plus shared copy and pure state helpers.
 - Test suites: TypeScript unit/integration tests (server, GUI logic), Swift package tests (44), and permission-gated live tests covering helper observe/actions and the full engine flow against FixtureApp.
 - Installation, configuration, safety, development and limitation documentation, plus Desktop verification record.
+
+### Hardened after review
+
+- Approvals that outlive the 30 s preflight / 120 s snapshot TTL now re-preflight the live UI after approval and run the same approved target with a fresh preflight ID without re-asking; changed targets prompt again (or stop for foreground).
+- `type` with a non-text `ref` is rejected instead of falling through to the focused control.
+- Helper `observe`/`preflight`/`act`/`frame`/`app.activate`/`release` are serialized per target pid in FIFO order while different apps/leases remain concurrent; `type` refs must be text fields.
+- Live frames stop when computer use is disabled or the session's app access is not allowed.
+- Helper status refreshes after successful tool calls; pane phase labels let pending/handoff/paused/human/active/error states win over setup fallbacks.
+- Fresh `observe` calls recover after a window is replaced; `open` launches apps by resolved `.app` path so unindexed bundles work.
+- Additional fixes: non-resurrecting state reads, strict approval decision validation, server-boundary key-chord validation, stable `acting` phase across multi-action batches, duplicate app-access copy removal, serialized settings writes, and verified bring-to-front activation.

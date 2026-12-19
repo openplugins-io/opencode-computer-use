@@ -405,6 +405,15 @@ enum PreflightService {
             _ = try validateText(action, type: "type")
             if let ref = action.ref, !ref.isEmpty {
                 let resolvedRef = try refElement(ref, snapshot: snapshot, context: context)
+                let role = AXReader.stringAttribute(resolvedRef.element, kAXRoleAttribute) ?? ""
+                let subrole = AXReader.stringAttribute(resolvedRef.element, kAXSubroleAttribute)
+                guard PreflightService.isTextInputRole(role, subrole: subrole) else {
+                    throw RPCError(
+                        code: "invalid_request",
+                        message: "ref \(ref) is not a text field; click the field or omit ref to type into the focused field",
+                        details: ["hint": .string("click the field or omit ref")]
+                    )
+                }
                 resolution.resolved = true
                 resolution.targets = [resolvedRef.descriptor]
                 resolution.targetRefs = [resolvedRef.element]

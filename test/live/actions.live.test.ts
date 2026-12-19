@@ -213,6 +213,14 @@ describe.skipIf(!live)("helper actions (live)", () => {
     const labelAction = { type: "set_value", ref: element(obs, "fixture-count").ref, text: "nope" }
     const labelPf = await preflight(obs, labelAction)
     await expectCode(act(obs, labelPf, labelAction), "invalid_request")
+
+    // Typing with a ref must target a text field, never whatever happens to be focused.
+    const buttonTypeAction = {
+      type: "type",
+      ref: element(obs, "fixture-increment").ref,
+      text: "must not type",
+    }
+    await expectCode(preflight(obs, buttonTypeAction), "invalid_request")
   })
 
   it("presses the app menu's Cmd+K item in the background and rejects invalid chords", async () => {
@@ -454,6 +462,46 @@ describe.skipIf(!live)("helper actions (live)", () => {
     expect(probe().frontmostBundleId).toBe(fixtureBundleId)
     const after = await observe()
     expect(countOf(after)).toBe(beforeCount + 1)
+  })
+
+  it("serializes overlapping actions from two leases on the same app", async () => {
+    const leaseB = "live-actions-b"
+    const baseline = await observe()
+    const beforeCount = countOf(baseline)
+    await client.request("app.open", { lease: leaseB, app: fixtureBundleId })
+    try {
+      const obsA = await observe()
+      const obsB = await client.request<HelperObservation>("observe", {
+        lease: leaseB,
+        tree: "compact",
+        screenshot: false,
+      })
+      const actionA = { type: "click", ref: element(obsA, "fixture-increment").ref }
+      const actionB = { type: "click", ref: element(obsB, "fixture-increment").ref }
+      const pfA = await preflight(obsA, actionA)
+      const pfB = await client.request<HelperPreflight>("preflight", {
+        lease: leaseB,
+        snapshotID: obsB.snapshotId,
+        action: actionB,
+      })
+
+      const [resultA, resultB] = await Promise.all([
+        act(obsA, pfA, actionA),
+        client.request<HelperActResult>("act", {
+          lease: leaseB,
+          snapshotID: obsB.snapshotId,
+          preflightID: pfB.preflightId,
+          action: actionB,
+          delivery: "background",
+        }),
+      ])
+      expect(resultA.ok).toBe(true)
+      expect(resultB.ok).toBe(true)
+      const after = await observe()
+      expect(countOf(after)).toBe(beforeCount + 2)
+    } finally {
+      await client.request("release", { lease: leaseB }).catch(() => undefined)
+    }
   })
 
   it("fails fast on a closed target and cleans up on release", async () => {

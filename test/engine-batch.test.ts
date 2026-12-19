@@ -7,6 +7,7 @@ import { EngineError } from "../src/errors"
 import { HelperError } from "../src/helper-protocol"
 import {
   makeActResult,
+  makeObservation,
   makePreflight,
   makeTargetDescriptor,
 } from "./helpers/fake-helper"
@@ -593,6 +594,9 @@ describe("ComputerEngine batches", () => {
       { actions: [{ type: "type", text: "" }] },
       { actions: [{ type: "type", text: "a".repeat(16001) }] },
       { actions: [{ type: "keypress", keys: [] }] },
+      { actions: [{ type: "keypress", keys: ["notakey"] }] },
+      { actions: [{ type: "keypress", keys: ["cmd", "shift"] }] },
+      { actions: [{ type: "keypress", keys: ["a", "b"] }] },
       { actions: [{ type: "keypress", keys: ["cmd", "k"], count: 21 }] },
       { actions: [{ type: "scroll", direction: "sideways" }] },
       { actions: [{ type: "scroll", direction: "down", amount: 21 }] },
@@ -628,6 +632,285 @@ describe("ComputerEngine batches", () => {
       })
     }
     expect(h.helper.calls.length).toBe(callsBefore)
+  })
+
+  it("re-preflights after a long approval wait and runs with the fresh preflight without asking again", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 500 })
+    await setupTarget(h)
+    const deleteTarget = { label: "Delete", title: "Delete", identifier: "delete" }
+    h.helper.on("preflight", (_params, _helper, callIndex) => {
+      if (callIndex === 0) {
+        return makePreflight({
+          preflightId: "pf-old",
+          targets: [makeTargetDescriptor(deleteTarget)],
+        })
+      }
+      return makePreflight({
+        preflightId: "pf-new",
+        targets: [
+          makeTargetDescriptor({
+            ...deleteTarget,
+            frame: { x: 11, y: 10, width: 80, height: 30 },
+          }),
+        ],
+        focus: makeTargetDescriptor({
+          ref: undefined,
+          role: "AXTextField",
+          label: "Name",
+          title: "Name",
+          identifier: "name",
+          valueSummary: "changed while waiting",
+        }),
+      })
+    })
+    h.helper.on("act", (params) => {
+      if (params.preflightID === "pf-old") {
+        throw new HelperError("stale_preflight", "The preflight expired")
+      }
+      return makeActResult()
+    })
+
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "click", ref: "e1" }],
+      capture: "none",
+    })
+    const pending = await waitForPending(h.engine, "s1", "action")
+    expect(pending.summary).toBe('Allow click e1 "Delete"?')
+    expect(h.helper.callsFor("act")).toHaveLength(0)
+
+    await h.engine.approvalReply("s1", pending.id, "allow-once")
+    const outcome = await promise
+    expect(outcome.text).toContain("Completed 1 action(s) in TextEdit.")
+    expect(outcome.text).toContain('✓ click e1 "Delete"')
+    expect(h.helper.callsFor("preflight")).toHaveLength(2)
+    expect(h.helper.callsFor("act").map((call) => call.preflightID)).toEqual(["pf-old", "pf-new"])
+    expect(h.helper.callsFor("observe")).toHaveLength(0)
+    expect(h.engine.state("s1").pending).toBeUndefined()
+  })
+
+  it("refreshes an expired snapshot after a long approval wait and still runs the approved action once", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 500 })
+    const opened = await openApproved(h.engine, "s1", "TextEdit")
+    const oldSnapshot = opened.observation!.snapshotId
+    h.helper.clearCalls()
+    const deleteTarget = { label: "Delete", title: "Delete", identifier: "delete" }
+    h.helper.on("preflight", (params, _helper, callIndex) => {
+      if (callIndex === 0) {
+        return makePreflight({
+          preflightId: "pf-old",
+          targets: [makeTargetDescriptor(deleteTarget)],
+        })
+      }
+      if (params.snapshotID === oldSnapshot) {
+        throw new HelperError("stale_snapshot", "The snapshot expired")
+      }
+      return makePreflight({
+        preflightId: "pf-new",
+        targets: [makeTargetDescriptor(deleteTarget)],
+      })
+    })
+    h.helper.on("observe", () => makeObservation({ snapshotId: "snap-fresh" }))
+    h.helper.on("act", (params) => {
+      if (params.preflightID === "pf-old") {
+        throw new HelperError("stale_snapshot", "The snapshot expired")
+      }
+      expect(params.snapshotID).toBe("snap-fresh")
+      expect(params.preflightID).toBe("pf-new")
+      return makeActResult()
+    })
+
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "click", ref: "e1" }],
+      capture: "none",
+    })
+    const pending = await waitForPending(h.engine, "s1", "action")
+    await h.engine.approvalReply("s1", pending.id, "allow-once")
+    const outcome = await promise
+
+    expect(outcome.text).toContain("Completed 1 action(s) in TextEdit.")
+    expect(h.helper.callsFor("preflight")).toHaveLength(3)
+    expect(h.helper.callsFor("observe")).toEqual([
+      {
+        lease: "s1",
+        app: "com.apple.TextEdit",
+        tree: "compact",
+        screenshot: false,
+        window: "501",
+      },
+    ])
+    expect(
+      h.helper.callsFor("act").map((call) => [call.preflightID, call.snapshotID]),
+    ).toEqual([
+      ["pf-old", oldSnapshot],
+      ["pf-new", "snap-fresh"],
+    ])
+    expect(h.engine.state("s1").pending).toBeUndefined()
+  })
+
+  it("asks again when the refreshed preflight target changed after approval", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 500 })
+    await setupTarget(h)
+    h.helper.on("preflight", (_params, _helper, callIndex) => {
+      if (callIndex === 0) {
+        return makePreflight({
+          preflightId: "pf-old",
+          targets: [makeTargetDescriptor({ label: "Delete", title: "Delete", identifier: "delete" })],
+        })
+      }
+      return makePreflight({
+        preflightId: "pf-new",
+        targets: [makeTargetDescriptor({ label: "Erase", title: "Erase", identifier: "erase" })],
+      })
+    })
+    h.helper.on("act", (params) => {
+      if (params.preflightID === "pf-old") {
+        throw new HelperError("stale_preflight", "The preflight expired")
+      }
+      return makeActResult()
+    })
+
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "click", ref: "e1" }],
+      capture: "none",
+    })
+    const first = await waitForPending(h.engine, "s1", "action")
+    expect(first.summary).toBe('Allow click e1 "Delete"?')
+    await h.engine.approvalReply("s1", first.id, "allow-once")
+
+    const second = await waitForPending(h.engine, "s1", "action")
+    expect(second.id).not.toBe(first.id)
+    expect(second.summary).toBe('Allow click e1 "Erase"?')
+    expect(h.helper.callsFor("preflight")).toHaveLength(2)
+    expect(h.helper.callsFor("act")).toHaveLength(1)
+
+    await h.engine.approvalReply("s1", second.id, "allow-once")
+    const outcome = await promise
+    expect(outcome.text).toContain("Completed 1 action(s) in TextEdit.")
+    expect(h.helper.callsFor("act").map((call) => call.preflightID)).toEqual(["pf-old", "pf-new"])
+    expect(h.engine.state("s1").pending).toBeUndefined()
+  })
+
+  it("re-preflights after a long foreground approval wait and retries foreground without asking again", async () => {
+    const h = await makeHarness({
+      settings: { allowForeground: true },
+      approvalTimeoutMs: 500,
+    })
+    await setupTarget(h)
+    h.helper.on("preflight", (_params, _helper, callIndex) =>
+      makePreflight({
+        preflightId: callIndex === 0 ? "pf-old" : "pf-new",
+        targets: [makeTargetDescriptor({ label: "Save", title: "Save", identifier: "save" })],
+      }),
+    )
+    h.helper.on("act", (params) => {
+      if (params.delivery === "background") {
+        throw new HelperError("background_unsupported", "Background drag is unsupported")
+      }
+      if (params.preflightID === "pf-old") {
+        throw new HelperError("stale_preflight", "The preflight expired")
+      }
+      return makeActResult()
+    })
+
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "drag", from: { x: 1, y: 1 }, to: { x: 10, y: 10 } }],
+      capture: "none",
+    })
+    const pending = await waitForPending(h.engine, "s1", "foreground")
+    await h.engine.approvalReply("s1", pending.id, "allow-once")
+    const outcome = await promise
+
+    expect(outcome.text).toContain("Completed 1 action(s) in TextEdit.")
+    expect(outcome.text).toContain("(foreground)")
+    expect(h.helper.callsFor("preflight")).toHaveLength(2)
+    expect(h.helper.callsFor("act").map((call) => [call.delivery, call.preflightID])).toEqual([
+      ["background", "pf-old"],
+      ["foreground", "pf-old"],
+      ["foreground", "pf-new"],
+    ])
+    expect(h.engine.state("s1").pending).toBeUndefined()
+  })
+
+  it("stops a foreground retry when the refreshed preflight target changed", async () => {
+    const h = await makeHarness({
+      settings: { allowForeground: true },
+      approvalTimeoutMs: 500,
+    })
+    await setupTarget(h)
+    h.helper.on("preflight", (_params, _helper, callIndex) =>
+      makePreflight({
+        preflightId: callIndex === 0 ? "pf-old" : "pf-new",
+        targets:
+          callIndex === 0
+            ? [makeTargetDescriptor({ label: "Save", title: "Save", identifier: "save" })]
+            : [makeTargetDescriptor({ label: "Erase", title: "Erase", identifier: "erase" })],
+      }),
+    )
+    h.helper.on("act", (params) => {
+      if (params.delivery === "background") {
+        throw new HelperError("background_unsupported", "Background drag is unsupported")
+      }
+      if (params.preflightID === "pf-old") {
+        throw new HelperError("stale_preflight", "The preflight expired")
+      }
+      return makeActResult()
+    })
+
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "drag", from: { x: 1, y: 1 }, to: { x: 10, y: 10 } }],
+      capture: "none",
+    })
+    const pending = await waitForPending(h.engine, "s1", "foreground")
+    await h.engine.approvalReply("s1", pending.id, "allow-once")
+    const outcome = await promise
+
+    expect(outcome.text).toContain("Stopped:")
+    expect(outcome.text).toContain("The target changed while waiting for approval.")
+    expect(outcome.text).toContain("✗ action 1 failed:")
+    expect(h.helper.callsFor("preflight")).toHaveLength(2)
+    expect(h.helper.callsFor("act").map((call) => [call.delivery, call.preflightID])).toEqual([
+      ["background", "pf-old"],
+      ["foreground", "pf-old"],
+    ])
+    expect(h.engine.state("s1").pending).toBeUndefined()
+  })
+
+  it("ignores approval decisions that the pending request does not offer", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 500 })
+    await setupTarget(h)
+    preflightByCall(h, ["Delete"])
+    const promise = h.engine.act("s1", {
+      actions: [{ type: "click", ref: "e1" }],
+      capture: "none",
+    })
+    const pending = await waitForPending(h.engine, "s1", "action")
+    const afterSpoof = await h.engine.approvalReply("s1", pending.id, "allow-session")
+    expect(afterSpoof.pending?.id).toBe(pending.id)
+    expect(h.helper.callsFor("act")).toHaveLength(0)
+
+    await h.engine.approvalReply("s1", pending.id, "allow-once")
+    const outcome = await promise
+    expect(outcome.text).toContain("Completed 1 action(s) in TextEdit.")
+    expect(h.helper.callsFor("act").map((call) => call.preflightID)).toEqual(["pf-1"])
+  })
+
+  it("keeps the acting phase between actions in a multi-action batch", async () => {
+    const h = await makeHarness()
+    await setupTarget(h)
+    let phaseBeforeSecond = ""
+    h.helper.on("preflight", (_params, _helper, callIndex) => {
+      if (callIndex === 1) phaseBeforeSecond = h.engine.state("s1").phase
+      return makePreflight({ preflightId: `pf-${callIndex + 1}` })
+    })
+    const outcome = await h.engine.act("s1", {
+      actions: [
+        { type: "click", ref: "e1" },
+        { type: "click", ref: "e2" },
+      ],
+      capture: "none",
+    })
+    expect(outcome.text).toContain("Completed 2 action(s) in TextEdit.")
+    expect(phaseBeforeSecond).toBe("acting")
   })
 
   it("masks sensitive typed text in approvals, activity, outcome lines, and audit records", async () => {

@@ -23,6 +23,7 @@ final class HelperService {
     let leaseState = LeaseState()
     let snapshots = SnapshotStore<AXUIElement>()
     let overlay = OverlayManager()
+    let pidSerializer = PidSerializer()
     private let startedAt = Date()
     private var cleanupTask: Task<Void, Never>?
     var onShutdown: (@Sendable () -> Void)?
@@ -65,6 +66,40 @@ final class HelperService {
 
     private func permissionsJSON() throws -> JSONValue {
         try encode(Permissions.status())
+    }
+
+    private func withPidLock<T: Sendable>(
+        _ key: PidSerializer.Key,
+        _ operation: () async throws -> T
+    ) async rethrows -> T {
+        await pidSerializer.acquire(key)
+        do {
+            let value = try await operation()
+            await pidSerializer.release(key)
+            return value
+        } catch {
+            await pidSerializer.release(key)
+            throw error
+        }
+    }
+
+    private func pidKey(_ pid: Int32?, fallback: String) -> PidSerializer.Key {
+        if let pid { return .pid(pid) }
+        return .named(fallback)
+    }
+
+    private func observeLockKey(_ params: ObserveParams) -> PidSerializer.Key {
+        let lease = params.lease.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let appSpec = params.app,
+           let resolved = try? Inventory.resolveApp(appSpec),
+           resolved.running,
+           let pid = resolved.pid {
+            return .pid(pid)
+        }
+        if let target = leaseState.target(for: lease) {
+            return .pid(target.pid)
+        }
+        return .named("observe:\(lease)")
     }
 
     private func cleanupStaleLeases() {
@@ -125,41 +160,59 @@ final class HelperService {
                 guard let lease = string("lease", from: params) else {
                     throw RPCError(code: "invalid_request", message: "app.activate needs lease")
                 }
-                try Inventory.activate(lease: lease, leaseState: leaseState)
+                let activateKey = pidKey(leaseState.target(for: lease)?.pid, fallback: "activate:\(lease)")
+                try await withPidLock(activateKey) {
+                    try Inventory.activate(lease: lease, leaseState: leaseState)
+                }
                 return .success(.object(["ok": .bool(true)]))
 
             case "observe":
                 let observeParams = try decode(ObserveParams.self, params)
-                let observation = try await ObservationEngine.observe(
-                    observeParams,
-                    snapshots: snapshots,
-                    leaseState: leaseState,
-                    overlay: overlay
-                )
+                let observeKey = observeLockKey(observeParams)
+                let observation = try await withPidLock(observeKey) {
+                    try await ObservationEngine.observe(
+                        observeParams,
+                        snapshots: snapshots,
+                        leaseState: leaseState,
+                        overlay: overlay
+                    )
+                }
                 return .success(try encode(observation))
 
             case "frame":
                 let frameParams = try decode(FrameParams.self, params)
-                let frame = try await ObservationEngine.frame(frameParams, leaseState: leaseState)
+                let lease = frameParams.lease.trimmingCharacters(in: .whitespacesAndNewlines)
+                let frameKey = pidKey(leaseState.target(for: lease)?.pid, fallback: "frame:\(lease)")
+                let frame = try await withPidLock(frameKey) {
+                    try await ObservationEngine.frame(frameParams, leaseState: leaseState)
+                }
                 return .success(try encode(frame))
 
             case "preflight":
                 let preflightParams = try decode(PreflightParams.self, params)
-                let result = try await PreflightService.preflight(
-                    preflightParams,
-                    snapshots: snapshots,
-                    leaseState: leaseState
-                )
+                let lease = preflightParams.lease.trimmingCharacters(in: .whitespacesAndNewlines)
+                let preflightKey = pidKey(leaseState.target(for: lease)?.pid, fallback: "preflight:\(lease)")
+                let result = try await withPidLock(preflightKey) {
+                    try await PreflightService.preflight(
+                        preflightParams,
+                        snapshots: snapshots,
+                        leaseState: leaseState
+                    )
+                }
                 return .success(try encode(result))
 
             case "act":
                 let actParams = try decode(ActParams.self, params)
-                let result = try await ActionService.act(
-                    actParams,
-                    snapshots: snapshots,
-                    leaseState: leaseState,
-                    overlay: overlay
-                )
+                let lease = actParams.lease.trimmingCharacters(in: .whitespacesAndNewlines)
+                let actKey = pidKey(leaseState.target(for: lease)?.pid, fallback: "act:\(lease)")
+                let result = try await withPidLock(actKey) {
+                    try await ActionService.act(
+                        actParams,
+                        snapshots: snapshots,
+                        leaseState: leaseState,
+                        overlay: overlay
+                    )
+                }
                 return .success(try encode(result))
 
             case "overlay.configure":
@@ -174,9 +227,12 @@ final class HelperService {
 
             case "release":
                 if let lease = string("lease", from: params) {
-                    overlay.release(lease: lease)
-                    leaseState.removeTarget(for: lease)
-                    snapshots.release(lease: lease)
+                    let releaseKey = pidKey(leaseState.target(for: lease)?.pid, fallback: "release:\(lease)")
+                    await withPidLock(releaseKey) {
+                        overlay.release(lease: lease)
+                        leaseState.removeTarget(for: lease)
+                        snapshots.release(lease: lease)
+                    }
                 }
                 return .success(.object(["ok": .bool(true)]))
 
