@@ -1,0 +1,51 @@
+{
+  "name": "opencode-computer-use",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Background macOS computer use for OpenCode Desktop with a self-contained Swift helper.",
+  "author": "Danish Hakim",
+  "license": "MIT",
+  "keywords": [
+    "opencode",
+    "plugin",
+    "computer-use",
+    "macos",
+    "accessibility",
+    "desktop",
+    "automation"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./rpc": "./src/rpc.ts",
+    "./gui-experimental": "./gui/plugin.toml"
+  },
+  "files": [
+    "src",
+    "gui",
+    "native",
+    "scripts",
+    "bin",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build:helper": "node scripts/build-helper.mjs",
+    "build:fixture": "node scripts/build-fixture.mjs",
+    "test:native": "swift test --package-path native/ComputerUseHelper",
+    "typecheck": "tsc --noEmit",
+    "typecheck:gui": "tsc --noEmit -p gui/tsconfig.json",
+    "test": "vitest run",
+    "test:live": "COMPUTER_USE_LIVE=1 vitest run test/live --testTimeout 60000",
+    "check": "npm run typecheck && npm run typecheck:gui && npm test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "2.6.4",
+    "effect": "4.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^5.0.5"
+  }
+}
