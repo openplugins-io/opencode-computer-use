@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync } from "node:fs"
+import { accessSync, constants as fsConstants, existsSync } from "node:fs"
 import { readdir, readFile } from "node:fs/promises"
+import { homedir } from "node:os"
 import { join, relative, resolve } from "node:path"
 
 export type HelperMarker = {
@@ -82,10 +83,48 @@ export async function readHelperMarker(root: string): Promise<HelperMarker | und
   }
 }
 
+export function nodeExecutableCandidates(
+  execPath: string = process.execPath,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string[] {
+  const candidates: string[] = []
+  const override = env.COMPUTER_USE_NODE_BIN?.trim()
+  if (override) candidates.push(override)
+  else if (/^node(\.exe)?$/i.test(execPath.split(/[\\/]/).pop() ?? "")) candidates.push(execPath)
+  candidates.push(
+    "/opt/homebrew/bin/node",
+    "/usr/local/bin/node",
+    "/usr/bin/node",
+    join(home, ".volta", "bin", "node"),
+  )
+  return candidates
+}
+
+/**
+ * Resolves a real Node.js executable for the helper build script. OpenCode Desktop 2.6.6
+ * runs server plugins inside its own CLI binary, so `process.execPath` is not Node there.
+ */
+export function resolveNodeExecutable(
+  execPath: string = process.execPath,
+  env: NodeJS.ProcessEnv = process.env,
+  home: string = homedir(),
+): string {
+  for (const candidate of nodeExecutableCandidates(execPath, env, home)) {
+    try {
+      accessSync(candidate, fsConstants.X_OK)
+      return candidate
+    } catch {
+      // Try the next candidate.
+    }
+  }
+  return "node"
+}
+
 function defaultRunBuild(input: { root: string; nativeDir: string }): Promise<void> {
   return new Promise((resolvePromise, reject) => {
     execFile(
-      process.execPath,
+      resolveNodeExecutable(),
       [join(input.root, "scripts", "build-helper.mjs")],
       { cwd: input.root, env: { ...process.env, COMPUTER_USE_ROOT: input.root }, maxBuffer: 16 * 1024 * 1024 },
       (error, stdout, stderr) => {

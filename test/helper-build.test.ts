@@ -1,8 +1,14 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { computeBuildId, ensureHelperBuilt, readHelperMarker } from "../src/helper-build"
+import {
+  computeBuildId,
+  ensureHelperBuilt,
+  nodeExecutableCandidates,
+  readHelperMarker,
+  resolveNodeExecutable,
+} from "../src/helper-build"
 import {
   computeSourceBuildId,
   pickSigningIdentity,
@@ -148,5 +154,29 @@ describe("ensureHelperBuilt", () => {
     mkdirSync(join(root, "bin"), { recursive: true })
     writeFileSync(join(root, "bin", "helper-build.json"), "{broken")
     expect(await readHelperMarker(root)).toBeUndefined()
+  })
+
+  it("finds a real Node executable when process.execPath is the OpenCode CLI", () => {
+    const cli = "/Applications/OpenCode.app/Contents/MacOS/opencode-cli"
+    const candidates = nodeExecutableCandidates(cli, {}, "/home/tester")
+    expect(candidates).not.toContain(cli)
+    expect(candidates[0]).toBe("/opt/homebrew/bin/node")
+    expect(candidates).toContain("/usr/local/bin/node")
+    expect(candidates).toContain(join("/home/tester", ".volta", "bin", "node"))
+  })
+
+  it("uses process.execPath directly when it is Node itself", () => {
+    const candidates = nodeExecutableCandidates("/usr/local/bin/node", {}, "/home/tester")
+    expect(candidates[0]).toBe("/usr/local/bin/node")
+  })
+
+  it("prefers COMPUTER_USE_NODE_BIN and resolves an executable override", () => {
+    const dir = tempDir()
+    const fakeNode = join(dir, "node")
+    writeFileSync(fakeNode, "#!/bin/sh\n")
+    chmodSync(fakeNode, 0o755)
+    const env = { COMPUTER_USE_NODE_BIN: fakeNode }
+    expect(nodeExecutableCandidates("/app/opencode-cli", env, "/home/tester")[0]).toBe(fakeNode)
+    expect(resolveNodeExecutable("/app/opencode-cli", env, "/home/tester")).toBe(fakeNode)
   })
 })
