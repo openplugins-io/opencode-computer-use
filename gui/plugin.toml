@@ -1,7 +1,7 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "computer-use"
 name = "Computer Use"
-version = "0.1.0"
+version = "0.1.1"
 contract = "1.22"
 description = "Watch and control apps the agent is using"
 entry = "init.js"

@@ -251,7 +251,7 @@ export class HelperClient implements HelperPort {
       const token = await this.readToken()
       const helloResult = await this.sendRequest<Partial<HelperPing> & { ok?: boolean }>(
         "hello",
-        { token, client: "opencode-computer-use", version: "0.1.0" },
+        { token, client: "opencode-computer-use", version: "0.1.1" },
         Math.max(this.requestTimeoutMs, 5_000),
       )
       // The real helper's hello returns {ok:true}; fetch ping details in that case so build

@@ -1,10 +1,13 @@
 {
   "name": "opencode-computer-use",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "type": "module",
   "description": "Background macOS computer use for OpenCode Desktop with a self-contained Swift helper.",
   "author": "Danish Hakim",
   "license": "MIT",
+  "engines": {
+    "node": ">=22"
+  },
   "keywords": [
     "opencode",
     "plugin",

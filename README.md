@@ -7,9 +7,9 @@ The helper is built from source on first use and signed for your machine. It use
 ## Requirements
 
 - macOS 14 or later (verified on macOS 27.2.1, Apple Silicon). macOS only.
-- OpenCode Desktop 2.6.4 (GUI contract 1.22).
+- OpenCode Desktop 2.6.4 or newer (GUI contract 1.22; verified on 2.6.4 and 2.6.6).
 - Xcode Command Line Tools (`swift`, `xcrun`, `codesign`) available when the helper first builds.
-- Node.js 22+ for development and tests.
+- Node.js 22+ (used to build the helper on first use and for development/tests).
 - Accessibility and Screen Recording permission granted to the helper app, **OpenCode Computer Use** (`bin/ComputerUseHelper.app`).
 
 ## Install from OpenPlugins
@@ -87,7 +87,7 @@ Runtime files:
   - **Setup & permissions**: Enabled switch, helper status/version/error, Recheck, Accessibility and Screen Recording badges with Request / Open System Settings.
   - **App permissions**: running apps and saved policies with Ask / Allow / Deny selectors, restricted-app note (“Always asks per action”), Remove, and **Add app…** with the native file picker (`.app` bundle; server resolves it and saves an `ask` policy). Session grants are not listed and clear when the session ends or its policy changes.
   - **Control & safety**: Allow foreground fallback (off by default), Confirm risky actions (on), Confirm every action (off), Show agent cursor over apps (on).
-  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.0.
+  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.1.
 
 ## Agent tool: `computer`
 
@@ -188,9 +188,9 @@ Live tests require Accessibility + Screen Recording grants for the helper, a bui
 
 See [docs/verification.md](docs/verification.md) for recorded automated and Desktop verification results.
 
-## Known limitations (v0.1.0)
+## Known limitations (v0.1.1)
 
-- macOS only; runtime requires OpenCode Desktop 2.6.4 / GUI contract 1.22.
+- macOS only; runtime requires OpenCode Desktop 2.6.4+ / GUI contract 1.22.
 - Chromium/Electron and custom-drawn surfaces are best effort: Accessibility trees can be sparse or opaque, so coordinate actions, foreground fallback, or handoff may be required. Background drag returns `background_unsupported` and requires foreground fallback + approval.
 - Apps that do not create a standard window on launch (for example Finder with no open window, or TextEdit with no document) return `window_not_found` from `open`; open a document/window first.
 - Some background actions report `unverified` (for example foreground drag, and some key chords such as `cmd+a` in TextEdit); the engine tells the agent to observe before retrying.
@@ -198,7 +198,7 @@ See [docs/verification.md](docs/verification.md) for recorded automated and Desk
 - TUI-only clients cannot display approval or handoff cards; tool calls wait until the approval timeout or request abort. Use Desktop for interactive approvals.
 - A single shared OpenCode service hosts one engine/helper connection across windows and plugin reloads; foreground actions change the real frontmost app/cursor for the session using them.
 - The engine marks the helper ready after any successful helper call (not just status/Recheck). The Settings page itself still loads lazily and can show Unavailable until its Recheck button is pressed; an active session pane shows the refreshed status.
-- Google Chrome smoke was not exercised against a live browser profile during v0.1.0 verification; it remains best effort as above.
+- Google Chrome smoke was not exercised against a live browser profile during the recorded verification; it remains best effort as above.
 
 ## License
 

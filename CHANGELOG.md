@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.1 — 2026-12-21
+
+### Fixed
+
+- Helper build under OpenCode Desktop 2.6.6+: server plugins run inside OpenCode's own CLI binary, so `process.execPath` is no longer Node. The build step now resolves a real Node executable via `COMPUTER_USE_NODE_BIN`, Node `process.execPath` when applicable, common Node install paths, or `node` on `PATH`.
+- Overrode vulnerable transitive dependencies (`glob` 14.0.9, `minimatch` 11.0.19, `tar` 8.1.10) pulled in by the pinned `@opencode/plugin@2.6.4`, clearing all open Dependabot alerts while keeping `npm audit` clean.
+- Added `engines.node >= 22` to match the helper build and dependency requirements.
+
+### Changed
+
+- Published under `openplugins-io/opencode-computer-use` with OpenPlugins Marketplace default-listing entry and install instructions.
+
 ## 0.1.0 — 2026-12-19
 
 First release.
