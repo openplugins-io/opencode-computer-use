@@ -23,6 +23,7 @@ type SharedSink = {
 
 type Shared = {
   version: number
+  root: string
   refs: number
   engine: ComputerEngine
   store: SettingsStore
@@ -32,6 +33,13 @@ type Shared = {
 }
 
 const globals = globalThis as typeof globalThis & { [SHARED]?: Shared }
+
+export function shouldResetShared(
+  shared: { version: number; root: string } | undefined,
+  root: string,
+): boolean {
+  return !shared || shared.version !== SHARED_VERSION || shared.root !== root
+}
 
 async function ensureDir700(path: string): Promise<void> {
   await mkdir(path, { recursive: true, mode: 0o700 })
@@ -83,6 +91,7 @@ async function createShared(root: string): Promise<Shared> {
   const engine = new ComputerEngine({ helper, settings: store, audit })
   const shared: Shared = {
     version: SHARED_VERSION,
+    root,
     refs: 0,
     engine,
     store,
@@ -166,7 +175,9 @@ export default Plugin.define({
   async setup(ctx) {
     const root = fileURLToPath(new URL("..", import.meta.url))
     let shared = globals[SHARED]
-    if (shared && shared.version !== SHARED_VERSION) {
+    if (shared && shouldResetShared(shared, root)) {
+      // A plugin update can move the loaded package to a new cache directory while
+      // this process keeps the old global singleton; rebuild it against the new root.
       await disposeSharedResources(shared)
       if (globals[SHARED] === shared) delete globals[SHARED]
       shared = undefined

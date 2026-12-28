@@ -5,7 +5,7 @@ import { Schema } from "effect"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { AuditLog } from "../src/audit"
 import type { ComputerEngine } from "../src/engine"
-import plugin, { extractDeletedSessionID } from "../src/index"
+import plugin, { extractDeletedSessionID, shouldResetShared } from "../src/index"
 import type { HelperApp } from "../src/helper-protocol"
 import {
   ActivityEventSchema,
@@ -139,6 +139,10 @@ describe("plugin entry", () => {
     expect(extractDeletedSessionID({ type: "session.created", data: { sessionID: "s4" } })).toBeUndefined()
     expect(extractDeletedSessionID(null)).toBeUndefined()
     expect(extractDeletedSessionID("bad")).toBeUndefined()
+    expect(shouldResetShared(undefined, "/a")).toBe(true)
+    expect(shouldResetShared({ version: 1, root: "/a" }, "/a")).toBe(false)
+    expect(shouldResetShared({ version: 1, root: "/a" }, "/b")).toBe(true)
+    expect(shouldResetShared({ version: 0, root: "/a" }, "/a")).toBe(true)
   })
 })
 

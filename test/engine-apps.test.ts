@@ -383,6 +383,54 @@ describe("ComputerEngine app access and status", () => {
     expect(outcome.text).toContain("Unindexed — Doc")
   })
 
+  it("opens non-bundle running processes by bundle ID/pid instead of an executable path", async () => {
+    const h = await makeHarness({ approvalTimeoutMs: 100 })
+    h.helper.on("app.resolve", () => ({
+      bundleId: "pid:91192",
+      name: "qemu-system-aarch64",
+      running: true,
+      pid: 91192,
+      processStartIdentity: "91192:1",
+      appPath: "/private/tmp/gpu-build/prefix/bin/qemu-system-aarch64",
+    }))
+    h.helper.on("app.open", (params, helper) => {
+      const target = {
+        pid: 91192,
+        processStartIdentity: "91192:1",
+        bundleId: "pid:91192",
+        appName: "qemu-system-aarch64",
+        windowId: 9001,
+        windowTitle: "QEMU hybrid2",
+        windowBounds: { x: 0, y: 0, width: 640, height: 432 },
+        scale: 2,
+      }
+      helper.leases.set(params.lease, target)
+      return target
+    })
+    h.helper.on("observe", () =>
+      makeObservation({
+        target: makeTarget({
+          bundleId: "pid:91192",
+          appName: "qemu-system-aarch64",
+          pid: 91192,
+          processStartIdentity: "91192:1",
+          windowId: 9001,
+          title: "QEMU hybrid2",
+          logicalWidth: 640,
+          logicalHeight: 432,
+        }),
+      }),
+    )
+
+    const promise = h.engine.open("s1", { app: "qemu-system-aarch64" })
+    const pending = await waitForPending(h.engine, "s1", "app-access")
+    await h.engine.approvalReply("s1", pending.id, "allow-session")
+    const outcome = await promise
+
+    expect(h.helper.callsFor("app.open")).toEqual([{ lease: "s1", app: "pid:91192" }])
+    expect(outcome.text).toContain("qemu-system-aarch64 — QEMU hybrid2")
+  })
+
   it("does not resurrect a deleted session record when state or refreshHelper runs", async () => {
     const h = await makeHarness()
     await openApproved(h.engine, "s1", "TextEdit")

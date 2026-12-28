@@ -1027,7 +1027,12 @@ export class ComputerEngine {
       windowTitle: string
     }
     try {
-      opened = await this.callHelper("app.open", { lease: sessionID, app: app.appPath ?? app.bundleId })
+      // Only pass an app bundle path; non-bundle processes (for example CLI/QEMU
+      // binaries) report their executable path as appPath, which must resolve by
+      // bundle ID/pid instead.
+      const openSpec =
+        app.appPath && /\.app\/?$/i.test(app.appPath) ? app.appPath : app.bundleId
+      opened = await this.callHelper("app.open", { lease: sessionID, app: openSpec })
     } catch (error) {
       if (error instanceof EngineError) {
         record.phase = "error"
