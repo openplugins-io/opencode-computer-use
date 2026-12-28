@@ -119,6 +119,22 @@ enum Inventory {
             .first
     }
 
+    private static func normalizedPath(_ url: URL) -> String {
+        url.resolvingSymlinksInPath().standardizedFileURL.path
+    }
+
+    private static func runningAppMatchingPath(_ rawPath: String) -> NSRunningApplication? {
+        let target = normalizedPath(URL(fileURLWithPath: rawPath))
+        let running = NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0.processIdentifier != getpid()
+        }
+        return running.first { app in
+            if let executable = app.executableURL, normalizedPath(executable) == target { return true }
+            if let bundle = app.bundleURL, normalizedPath(bundle) == target { return true }
+            return false
+        }
+    }
+
     private static func installedAppPaths() -> [String] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let directories = [
@@ -144,23 +160,35 @@ enum Inventory {
             throw RPCError(code: "invalid_request", message: "app must be a non-empty name, bundle ID, pid:N, or .app path")
         }
 
-        // Explicit .app path.
+        // Explicit .app path (or an executable path for a running non-bundle process).
         if spec.hasPrefix("/") || spec.hasPrefix("~") || spec.lowercased().hasSuffix(".app") {
             let path = (spec as NSString).expandingTildeInPath
-            guard let info = bundleInfo(at: path) else {
-                throw RPCError(code: "app_not_found", message: "Could not resolve app bundle at \(path)")
+            if let info = bundleInfo(at: path) {
+                if let running = runningApp(bundleId: info.bundleId) {
+                    return ResolvedApp(
+                        bundleId: info.bundleId,
+                        name: running.localizedName ?? info.name,
+                        running: true,
+                        pid: running.processIdentifier,
+                        processStartIdentity: processStartIdentity(pid: running.processIdentifier),
+                        appPath: running.bundleURL?.path ?? info.path
+                    )
+                }
+                return ResolvedApp(bundleId: info.bundleId, name: info.name, running: false, appPath: info.path)
             }
-            if let running = runningApp(bundleId: info.bundleId) {
+            if let running = runningAppMatchingPath(path) {
+                let pid = running.processIdentifier
+                let bundleId = running.bundleIdentifier ?? "pid:\(pid)"
                 return ResolvedApp(
-                    bundleId: info.bundleId,
-                    name: running.localizedName ?? info.name,
+                    bundleId: bundleId,
+                    name: running.localizedName ?? URL(fileURLWithPath: path).lastPathComponent,
                     running: true,
-                    pid: running.processIdentifier,
-                    processStartIdentity: processStartIdentity(pid: running.processIdentifier),
-                    appPath: running.bundleURL?.path ?? info.path
+                    pid: pid,
+                    processStartIdentity: processStartIdentity(pid: pid),
+                    appPath: running.executableURL?.path ?? path
                 )
             }
-            return ResolvedApp(bundleId: info.bundleId, name: info.name, running: false, appPath: info.path)
+            throw RPCError(code: "app_not_found", message: "Could not resolve app bundle at \(path)")
         }
 
         // pid:N

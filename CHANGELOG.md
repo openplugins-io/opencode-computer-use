@@ -4,7 +4,7 @@
 
 ### Fixed
 
-- `open` now passes a resolved `.app` path to the helper only when it is an app bundle; running processes without a bundle (for example `qemu-system-aarch64` launched from a CLI path) are opened by bundle ID/pid instead of failing with `app_not_found`.
+- `open` now passes a resolved `.app` path to the helper only when it is an app bundle; running processes without a bundle (for example `qemu-system-aarch64` launched from a CLI path) are opened by bundle ID/pid instead of failing with `app_not_found`. The helper also resolves an executable path belonging to a running non-bundle process back to that process.
 - The plugin's shared singleton now records its package root and resets when OpenCode reloads the plugin from a new cache directory after an app update, so helper builds and launches use the current package path.
 
 ## 0.1.1 — 2026-12-21
