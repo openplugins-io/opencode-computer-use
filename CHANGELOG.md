@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-31
+
+### Changed
+
+- The Computer pane no longer auto-opens or becomes the active tab on every computer-use activity. It now opens/focuses only when the session needs the user (approval, handoff, or an error), deduplicated per pending prompt or error.
+- The `Computer Use: Open Computer` command and session panel menu still open the pane manually at any time.
+
 ## 0.1.2 — 2026-12-28
 
 ### Fixed

@@ -6,7 +6,7 @@ const plugin = require("@opencode/plugin")
 const panel = require("./panel")
 const settingsPage = require("./settings-page")
 const { makeRpc, sessionRpc } = require("./rpc")
-const { lookupSession, unwrapEventPayload } = require("./state")
+const { attentionKey, lookupSession, unwrapEventPayload } = require("./state")
 
 module.exports = plugin.defineWindow((ctx) => {
   const I18n = ctx.GetService("I18n")
@@ -33,6 +33,7 @@ module.exports = plugin.defineWindow((ctx) => {
     changed: ctx.CreateSignal(),
     disposed: false,
     panels: new Map(),
+    attentionSeen: new Map(),
     redraw() {
       if (!env.disposed) env.changed.Fire()
     },
@@ -56,6 +57,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   ctx.Disposing.Connect(() => {
     env.disposed = true
+    env.attentionSeen.clear()
     env.settings.dispose()
     panel.disposeAll(env)
   })
@@ -182,15 +184,17 @@ module.exports = plugin.defineWindow((ctx) => {
     const state = data.state
     if (typeof sessionID !== "string" || !state || typeof state !== "object") return
     panel.onStateChanged(env, sessionID, state)
-  })
-
-  Server.OnEvent("rpc.computer-use.activity").Connect((event) => {
-    const data = unwrapEventPayload(event && event.data)
-    if (!data || typeof data !== "object" || data.active !== true) return
-    const sessionID = typeof data.sessionID === "string" ? data.sessionID : ""
-    if (!sessionID) return
+    const key = attentionKey(state)
+    if (!key) {
+      env.attentionSeen.delete(sessionID)
+      return
+    }
+    if (env.attentionSeen.get(sessionID) === key) return
+    env.attentionSeen.set(sessionID, key)
     const session = lookupSession(Sessions, sessionID)
     if (!session) return
+    // Only bring the Computer tab forward when the session needs the user
+    // (approval, handoff, or an error) instead of on every agent activity.
     Layout.OpenPanel("computer", { sessionId: session.id })
   })
 })

@@ -76,7 +76,7 @@ Runtime files:
 
 ## Desktop surfaces
 
-- **Computer pane** (`Computer` session panel): live JPEG frames of the target window (polled only while the pane is active/visible), virtual agent cursor and action ring animated over the frame, attention cards, session controls, and a 12-item activity feed. It opens automatically on the first tool activity for a session and can be opened from the session panel menu or the `Computer Use: Open Computer` command.
+- **Computer pane** (`Computer` session panel): live JPEG frames of the target window (polled only while the pane is active/visible), virtual agent cursor and action ring animated over the frame, attention cards, session controls, and a 12-item activity feed. It opens automatically only when the session needs your attention (an approval, handoff, or error) and can be opened manually from the session panel menu or the `Computer Use: Open Computer` command.
 - **Attention cards**:
   - App access: **Allow this session**, **Always allow** (hidden for restricted apps), **Deny**. No target content is read or shown before approval.
   - Risky action / foreground: **Allow once**, **Deny**, with the risk label, reason and action summary.
@@ -87,7 +87,7 @@ Runtime files:
   - **Setup & permissions**: Enabled switch, helper status/version/error, Recheck, Accessibility and Screen Recording badges with Request / Open System Settings.
   - **App permissions**: running apps and saved policies with Ask / Allow / Deny selectors, restricted-app note (“Always asks per action”), Remove, and **Add app…** with the native file picker (`.app` bundle; server resolves it and saves an `ask` policy). Session grants are not listed and clear when the session ends or its policy changes.
   - **Control & safety**: Allow foreground fallback (off by default), Confirm risky actions (on), Confirm every action (off), Show agent cursor over apps (on).
-  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.2.
+  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.3.
 
 ## Agent tool: `computer`
 
@@ -188,7 +188,7 @@ Live tests require Accessibility + Screen Recording grants for the helper, a bui
 
 See [docs/verification.md](docs/verification.md) for recorded automated and Desktop verification results.
 
-## Known limitations (v0.1.2)
+## Known limitations (v0.1.3)
 
 - macOS only; runtime requires OpenCode Desktop 2.6.4+ / GUI contract 1.22.
 - Chromium/Electron and custom-drawn surfaces are best effort: Accessibility trees can be sparse or opaque, so coordinate actions, foreground fallback, or handoff may be required. Background drag returns `background_unsupported` and requires foreground fallback + approval.

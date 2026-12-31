@@ -5,6 +5,8 @@ const requireGui = createRequire(import.meta.url)
 const {
   createPanelState,
   frameIntervalMs,
+  needsAttention,
+  attentionKey,
   phaseLabel,
   phaseTone,
   pendingButtons,
@@ -150,6 +152,41 @@ describe("gui state helpers", () => {
     expect(phaseLabel(readyState({ phase: "paused", enabled: false }))).toBe("Paused")
     expect(phaseLabel(readyState({ phase: "human", helper: unknownHelper }))).toBe(
       "You have control",
+    )
+  })
+
+  it("detects when a session needs the user's attention and dedupes repeat notices", () => {
+    expect(needsAttention(undefined)).toBe(false)
+    expect(needsAttention(readyState({ phase: "idle" }))).toBe(false)
+    expect(needsAttention(readyState({ phase: "acting" }))).toBe(false)
+    expect(needsAttention(readyState({ phase: "observing" }))).toBe(false)
+    expect(needsAttention(readyState({ phase: "waiting-approval" }))).toBe(true)
+    expect(needsAttention(readyState({ phase: "handoff" }))).toBe(true)
+    expect(needsAttention(readyState({ phase: "error" }))).toBe(true)
+    expect(needsAttention(readyState({ phase: "idle", error: "window gone" }))).toBe(true)
+    expect(
+      needsAttention(
+        readyState({ phase: "idle", pending: { id: "a1", kind: "action" } }),
+      ),
+    ).toBe(true)
+
+    expect(attentionKey(readyState({ phase: "idle" }))).toBe("")
+    const actionOne = readyState({
+      phase: "waiting-approval",
+      pending: { id: "a1", kind: "action" },
+    })
+    const actionOneAgain = readyState({
+      phase: "waiting-approval",
+      pending: { id: "a1", kind: "action" },
+    })
+    const actionTwo = readyState({
+      phase: "waiting-approval",
+      pending: { id: "a2", kind: "action" },
+    })
+    expect(attentionKey(actionOne)).toBe(attentionKey(actionOneAgain))
+    expect(attentionKey(actionOne)).not.toBe(attentionKey(actionTwo))
+    expect(attentionKey(readyState({ phase: "idle", error: "one" }))).not.toBe(
+      attentionKey(readyState({ phase: "idle", error: "two" })),
     )
   })
 

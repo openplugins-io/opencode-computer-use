@@ -58,6 +58,28 @@ function setupMissing(state) {
 }
 
 /** @param {any} state */
+function needsAttention(state) {
+  if (!state || typeof state !== "object") return false
+  if (state.pending && typeof state.pending === "object") return true
+  if (state.phase === "waiting-approval" || state.phase === "handoff" || state.phase === "error") {
+    return true
+  }
+  return typeof state.error === "string" && state.error.trim().length > 0
+}
+
+/** @param {any} state */
+function attentionKey(state) {
+  if (!needsAttention(state)) return ""
+  const phase = typeof state.phase === "string" ? state.phase : ""
+  const pending =
+    state.pending && typeof state.pending === "object"
+      ? `${state.pending.kind || ""}:${state.pending.id || ""}`
+      : ""
+  const error = typeof state.error === "string" ? state.error.trim() : ""
+  return `${phase}|${pending}|${error}`
+}
+
+/** @param {any} state */
 function phaseLabel(state) {
   if (!state || typeof state !== "object") return "Needs setup"
   const targetName =
@@ -282,6 +304,8 @@ function memoVersion(env, view, extra) {
 module.exports = {
   createPanelState,
   frameIntervalMs,
+  needsAttention,
+  attentionKey,
   phaseLabel,
   phaseTone,
   pendingButtons,
