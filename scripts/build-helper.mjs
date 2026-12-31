@@ -37,8 +37,8 @@ export function renderInfoPlist({ buildId }) {
   <key>CFBundleDisplayName</key><string>OpenCode Computer Use</string>
   <key>CFBundleExecutable</key><string>ComputerUseHelper</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.1.3</string>
-  <key>CFBundleVersion</key><string>0.1.3</string>
+  <key>CFBundleShortVersionString</key><string>0.1.4</string>
+  <key>CFBundleVersion</key><string>0.1.4</string>
   <key>LSUIElement</key><true/>
   <key>LSMinimumSystemVersion</key><string>14.0</string>
   <key>NSHighResolutionCapable</key><true/>

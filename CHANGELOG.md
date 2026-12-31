@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.4 — 2026-12-31
+
+### Security
+
+- Updated transitive dependency overrides for newly disclosed advisories: `glob` 15.0.20, `minimatch` 11.0.31, and `tar` 8.2.3. `npm audit` reports 0 vulnerabilities.
+
 ## 0.1.3 — 2026-12-31
 
 ### Changed

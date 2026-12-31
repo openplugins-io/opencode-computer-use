@@ -87,7 +87,7 @@ Runtime files:
   - **Setup & permissions**: Enabled switch, helper status/version/error, Recheck, Accessibility and Screen Recording badges with Request / Open System Settings.
   - **App permissions**: running apps and saved policies with Ask / Allow / Deny selectors, restricted-app note (“Always asks per action”), Remove, and **Add app…** with the native file picker (`.app` bundle; server resolves it and saves an `ask` policy). Session grants are not listed and clear when the session ends or its policy changes.
   - **Control & safety**: Allow foreground fallback (off by default), Confirm risky actions (on), Confirm every action (off), Show agent cursor over apps (on).
-  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.3.
+  - **Activity**: audit file path, formatted size, rotation size, redaction note and Refresh. No Reveal or Clear buttons in v0.1.4.
 
 ## Agent tool: `computer`
 
@@ -188,7 +188,7 @@ Live tests require Accessibility + Screen Recording grants for the helper, a bui
 
 See [docs/verification.md](docs/verification.md) for recorded automated and Desktop verification results.
 
-## Known limitations (v0.1.3)
+## Known limitations (v0.1.4)
 
 - macOS only; runtime requires OpenCode Desktop 2.6.4+ / GUI contract 1.22.
 - Chromium/Electron and custom-drawn surfaces are best effort: Accessibility trees can be sparse or opaque, so coordinate actions, foreground fallback, or handoff may be required. Background drag returns `background_unsupported` and requires foreground fallback + approval.
